@@ -1,0 +1,3 @@
+{ "name": "FEMORA Muse", "short_name": "FEMORA", "start_url": "./", "display": "standalone",
+  "background_color": "#f7f4ee", "theme_color": "#17140f",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
