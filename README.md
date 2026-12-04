@@ -52,9 +52,9 @@ A suite of 157 scenarios (208 turns) plays real conversations through the engine
 %%{init: {'theme':'base','themeVariables':{'xyChart':{'plotColorPalette':'#7c5f2b'}}}}%%
 xychart-beta
     title "Muse evaluation scenarios by area (157/157 passing)"
-    x-axis ["Safety & crisis", "Everyday questions", "Multi-turn context", "Cycles & menopause", "Feelings & plans"]
-    y-axis "Scenarios" 0 --> 50
-    bar [45, 33, 31, 19, 13]
+    x-axis ["Safety & crisis", "Everyday & general health", "Multi-turn context", "Cycles & menopause", "Feelings & plans"]
+    y-axis "Scenarios" 0 --> 55
+    bar [45, 49, 31, 19, 13]
 ```
 
 ```mermaid
