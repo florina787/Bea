@@ -6,8 +6,8 @@
 
 Meet Muse, a private wellness companion for women's health, menopause and life. It listens first, remembers what you choose to share, asks at most one useful question, and never pretends to be a doctor.
 
-![Tests](https://img.shields.io/badge/tests-196%20passing-2f6a4a?style=for-the-badge)
-![Muse evaluation](https://img.shields.io/badge/Muse%20evaluation-157%2F157%20scenarios-7c5f2b?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-215%20passing-2f6a4a?style=for-the-badge)
+![Muse evaluation](https://img.shields.io/badge/Muse%20evaluation-221%2F221%20scenarios-7c5f2b?style=for-the-badge)
 ![Latency](https://img.shields.io/badge/p95%20per%20turn-%E2%89%881%20ms-17140f?style=for-the-badge)
 ![Secrets in build](https://img.shields.io/badge/secrets%20in%20build-0-2f6a4a?style=for-the-badge)
 
@@ -46,20 +46,20 @@ flowchart LR
 
 ### Tested on whole conversations
 
-A suite of 157 scenarios (208 turns) plays real conversations through the engine before every deploy. On every turn it checks for at most one question, no repeated questions, valid sources and no invented numbers.
+A suite of 221 scenarios (305 turns) plays real conversations through the engine before every deploy. On every turn it checks for at most one question, no repeated questions, valid sources and no invented numbers.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'xyChart':{'plotColorPalette':'#7c5f2b'}}}}%%
 xychart-beta
-    title "Muse evaluation scenarios by area (157/157 passing)"
-    x-axis ["Safety & crisis", "Everyday & general health", "Multi-turn context", "Cycles & menopause", "Feelings & plans"]
-    y-axis "Scenarios" 0 --> 55
-    bar [45, 49, 31, 19, 13]
+    title "Muse evaluation scenarios by area (221/221 passing)"
+    x-axis ["Safety & crisis", "Everyday & general health", "Multi-turn context", "Cycles & menopause", "Feelings & plans", "Symptom interview"]
+    y-axis "Scenarios" 0 --> 70
+    bar [45, 49, 31, 19, 13, 64]
 ```
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'pie1':'#17140f','pie2':'#7c5f2b','pie3':'#2f6a4a','pie4':'#b5654a','pie5':'#6b645a','pie6':'#d7b57a','pie7':'#4a3c28','pie8':'#3b5b8c','pie9':'#6b4c8a','pie10':'#a3542c','pie11':'#8a8170','pieTitleTextSize':'20px','pieSectionTextColor':'#f7f1e6','fontFamily':'Georgia'}}}%%
-pie showData title 196 automated tests
+pie showData title 215 automated tests
     "Companion quality" : 34
     "Planner, notifications, MedScan, discovery" : 30
     "Muse engine" : 25
@@ -72,6 +72,7 @@ pie showData title 196 automated tests
     "Nutrition" : 6
     "Muse evaluation suites" : 2
     "General health library" : 5
+    "Menopause intelligence" : 19
 ```
 
 ---
