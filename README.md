@@ -46,15 +46,15 @@ flowchart LR
 
 ### Tested on whole conversations
 
-A suite of 221 scenarios (305 turns) plays real conversations through the engine before every deploy. On every turn it checks for at most one question, no repeated questions, valid sources and no invented numbers.
+A suite of 230 scenarios (318 turns) plays real conversations through the engine before every deploy. On every turn it checks for at most one question, no repeated questions, valid sources and no invented numbers.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'xyChart':{'plotColorPalette':'#7c5f2b'}}}}%%
 xychart-beta
-    title "Muse evaluation scenarios by area (221/221 passing)"
+    title "Muse evaluation scenarios by area (230/230 passing)"
     x-axis ["Safety & crisis", "Everyday & general health", "Multi-turn context", "Cycles & menopause", "Feelings & plans", "Symptom interview"]
     y-axis "Scenarios" 0 --> 70
-    bar [45, 49, 31, 19, 13, 64]
+    bar [54, 49, 31, 19, 13, 64]
 ```
 
 ```mermaid
