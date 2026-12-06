@@ -1,5 +1,5 @@
 // MuseProvider: the one interface any response generator implements. The UI never imports a concrete provider.
-export type ProviderKind = "local" | "hosted" | "user-server";
+export type ProviderKind = "local" | "hosted" | "user-server" | "on-device";
 export interface ProviderRequest {
   system: string;                       // persona and rules
   summary: string;                      // rolling summary of older turns

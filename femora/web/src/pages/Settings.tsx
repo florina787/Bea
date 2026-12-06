@@ -10,6 +10,7 @@ import { REGIONS } from "../modules/nutrition/foods";
 import { DEFAULT_LLAMA, llamaProvider, testLlama, type LlamaConfig } from "../modules/conversation/llamaProvider";
 import { setProvider } from "../modules/conversation/router";
 import { scriptedProvider } from "../modules/conversation/scriptedProvider";
+import { OnDeviceModelCard } from "../muse/ui/OnDeviceModelCard";
 
 function exportAll() {
   const data = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith(prefix())).map((k) => [k, JSON.parse(localStorage.getItem(k) ?? "null")]));
@@ -77,6 +78,8 @@ export function Settings() {
         {status && <p className="mt-2 text-sm" role="status">{status}</p>}
         <p className="mt-2 text-xs text-muted">Safety rules, reminders and all numbers stay deterministic; the model only writes conversation. If the server stops, Muse falls back to offline mode.</p>
       </Card>
+
+      <OnDeviceModelCard />
 
       <Card title="Memory" actions={<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={app.memoryEnabled} onChange={(e) => app.setMemoryEnabled(e.target.checked)} /> Allow Muse to remember approved facts</label>}>
         {app.memory.length === 0 ? <p className="text-sm text-muted">No saved memories. Muse asks before remembering anything.</p> : (

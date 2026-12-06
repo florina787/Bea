@@ -15,6 +15,8 @@ import { sourceById } from "../../muse/data/sourceRegistry";
 import { entry } from "../../muse/knowledge";
 import { useMuse } from "../../muse/ui/useMuse";
 import { activeMuseProvider } from "../../muse/providers/registry";
+import { ProviderBadge } from "../../muse/ui/ProviderBadge";
+import { modelById } from "../../muse/providers/onDevice/catalog";
 import { exportConversations, type StoredMessage } from "../../muse/storage/conversationRepository";
 import { percentile } from "../../muse/engine/latencyManager";
 
@@ -107,7 +109,7 @@ export function CopilotPage() {
       <section className="relative flex min-h-0 flex-col overflow-hidden rounded-f bg-surface shadow-f" aria-label="Muse conversation">
         <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
           <h1 className="font-display text-xl">Muse</h1>
-          <Badge tone={provider.meta.kind === "local" ? "neutral" : "good"} title={provider.meta.label}>{provider.meta.kind === "local" ? "Local knowledge engine · no AI model" : provider.meta.label}</Badge>
+          <ProviderBadge provider={provider} />
           <div className="ml-auto flex items-center gap-2">
             <label data-tour="brief" className="flex items-center gap-2 text-sm"><input type="checkbox" checked={brief} onChange={(e) => setBrief(e.target.checked)} /> Brief answers</label>
             {active && active.messages.length > 0 && <Button size="sm" variant="ghost" onClick={() => { if (confirm("Clear this conversation?")) m.clearConversation(); }} aria-label="Clear conversation"><Eraser size={15} /><span className="hidden sm:inline">Clear</span></Button>}
@@ -200,7 +202,7 @@ function MessageRow({ msg, isLast, busy, onCopy, onRegenerate, onFeedback, onAct
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                 <dt>Type</dt><dd>{TYPE_LABEL[meta.type] ?? meta.type}</dd>
                 {meta.topic && <><dt>Topic</dt><dd>{entry(meta.topic)?.title ?? meta.topic}</dd></>}
-                <dt>Made by</dt><dd>{meta.provider === "safety-rules" ? "Safety rules (run before anything else)" : meta.provider === "muse-library" ? "Muse's reviewed conversation library" : meta.provider.startsWith("muse-local") ? `Local knowledge engine, no AI model${meta.provider.includes("fallback") ? " (fallback)" : ""}` : meta.provider}</dd>
+                <dt>Made by</dt><dd>{meta.provider === "safety-rules" ? "Safety rules (run before anything else)" : meta.provider === "muse-library" ? "Muse's reviewed conversation library" : meta.provider.startsWith("muse-local") ? `Local knowledge engine, no AI model${meta.provider.includes("fallback") ? " (fallback)" : ""}` : meta.provider.startsWith("on-device:") ? `${modelById(meta.provider.slice(10)).label} running on this device (AI-generated, grounded in Muse's reviewed answer)` : meta.provider}</dd>
                 <dt>Confidence</dt><dd>{meta.confidence}</dd>
                 <dt>Time</dt><dd>{meta.timings.totalMs} ms on this device</dd>
                 {meta.followUp && <><dt>Asked</dt><dd>One follow-up, because the answer would change the advice</dd></>}
