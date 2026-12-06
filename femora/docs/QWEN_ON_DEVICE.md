@@ -93,9 +93,31 @@ Settings shows a recommendation based on the detected adapter, `shader-f16`, `na
 - Small models write less fluently and can still be wrong; the grounding gate limits but doesn't eliminate this.
 - Cost: $0. No infrastructure was created. GitHub Pages serves the app; the model files come from public repositories.
 
-## Verification
-- `src/__tests__/on-device.test.ts` (18 tests): opt-in off by default, gating, fallback on error/timeout/invented numbers, safety first, device detection, recommendation, build selection and thinking-block removal. These test logic; they don't prove the model runs.
-- **Real model test:** a Playwright script opens the production build in Chromium with WebGPU, downloads the real Qwen3 weights, loads them, generates text, reloads the page to confirm the model resumes from cache, sends a Muse message, and records every network request made during the chat. Results are in the PR description and final report. The CI container has no physical GPU, so it uses Chromium's SwiftShader WebGPU adapter (CPU-emulated). That proves correctness, not speed. Real-GPU speed must be measured on a user device; the Settings card reports tokens per second after each reply.
+## Verification (what was actually tested, 2026-12-06)
+
+**Unit tests** (`src/__tests__/on-device.test.ts`, 19 tests) cover logic only, not the model:
+- opt-in is off by default; gating on consent and readiness;
+- fallback on error, timeout, a lost GPU device and invented numbers;
+- safety rules run before the model;
+- device detection, recommendation and build selection;
+- thinking-block removal and error text.
+
+**Real browser test, no mocks** (Playwright, production build, Chromium with WebGPU). The test machine has **no physical GPU**, so Chromium used its software adapter (SwiftShader, CPU-emulated, no `shader-f16`).
+
+| Step | Result |
+|---|---|
+| WebGPU detection | ✅ adapter found, labelled "google swiftshader"; recommendation Qwen3-0.6B with the software-GPU warning |
+| Download real weights from Hugging Face (Qwen3-0.6B-q4f32_1-MLC, 0.35 GB) and kernels from GitHub | ✅ |
+| Initialise the model on WebGPU | ✅ ready in 6 s |
+| Reload page → resume from browser cache | ✅ ready in 2 s, **0 external requests** |
+| Generate text | ❌ **not verified here**: the emulated GPU process dropped the device after 305 s on the first forward pass ("Device was lost"), with and without the GPU watchdog |
+| Muse fallback when the device is lost | ✅ Muse answered with its local knowledge engine; the app now shows a clear "graphics device stopped the model" message |
+
+**Not yet proven:** that Qwen3 generates text in FEMORA on real hardware. Qwen3-4B speed is also unmeasured. Verify on a device with a real GPU:
+1. Open `/Bea/app/settings` in Chrome or Edge with hardware acceleration on.
+2. In **On-device AI model (WebGPU)**, download Qwen3-0.6B or Qwen3-4B.
+3. Press **Run a quick test**. It shows the model's real answer and how long it took.
+4. Open Muse and ask "What is perimenopause?". The header should show the model "on this device", and the reply's "Made by" line names it.
 
 ## Switching models later
 Add an entry to `src/muse/providers/onDevice/catalog.ts` with the WebLLM model ids (any model in WebLLM's prebuilt list, e.g. Qwen3-8B or a newer Qwen), its download size and memory figures. No other code changes are needed.
