@@ -113,3 +113,13 @@ describe("output handling", () => {
     expect(stripThinking("<think>unfinished")).toBe("");
   });
 });
+
+describe("error reporting", () => {
+  it("never reports 'undefined' for non-Error failures", async () => {
+    const { errorText } = await import("../muse/providers/onDevice/engine");
+    expect(errorText(new Error("x"))).toBe("x");
+    expect(errorText("y")).toBe("y");
+    expect(errorText({ message: "z" })).toBe("z");
+    expect(errorText({ code: 1 })).toBe('{"code":1}');
+  });
+});

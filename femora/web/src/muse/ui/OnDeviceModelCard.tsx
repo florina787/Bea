@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Card, Notice } from "../../components/ui";
 import { MODEL_HOSTS, ON_DEVICE_MODELS, vramFor, type OnDeviceModelId } from "../providers/onDevice/catalog";
 import { recommend } from "../providers/onDevice/device";
-import { chat, checkDevice, isCached, load, removeFromCache, unload } from "../providers/onDevice/engine";
+import { chat, checkDevice, errorText, isCached, load, removeFromCache, unload } from "../providers/onDevice/engine";
 import { loadPrivacy, savePrivacy, type MusePrivacy } from "../storage/privacy";
 import { useOnDeviceState } from "./useOnDeviceState";
 
@@ -32,7 +32,7 @@ export function OnDeviceModelCard() {
   async function runTest() {
     setTest("Running…");
     try { const t0 = performance.now(); const out = await chat([{ role: "system", content: "You are a concise assistant." }, { role: "user", content: "In one sentence, what is perimenopause?" }], { maxTokens: 80, timeoutMs: 120000 }); setTest(`${out}  (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
-    catch (e) { setTest(`Test failed: ${(e as Error).message}`); }
+    catch (e) { setTest(`Test failed: ${errorText(e)}`); }
   }
 
   return (

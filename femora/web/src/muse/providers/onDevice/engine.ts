@@ -51,8 +51,8 @@ export function load(id: OnDeviceModelId): Promise<void> {
       set({ phase: "ready", progress: 1, detail: `${modelById(id).label} is running on this device.`, cached: true });
     } catch (e) {
       engine = null;
-      const msg = e instanceof Error ? e.message : String(e);
-      set({ phase: "error", progress: 0, error: msg, detail: /memory|OOM|allocate|device.*lost/i.test(msg) ? "Not enough graphics memory for this model. Try a smaller Qwen3 model." : `Couldn't start the model: ${msg}` });
+      const msg = errorText(e);
+      set({ phase: "error", progress: 0, error: msg, detail: /memory|OOM|allocate/i.test(msg) || DEVICE_LOST.test(msg) ? "Not enough graphics memory for this model. Try a smaller Qwen3 model." : `Couldn't start the model: ${msg}` });
       throw e;
     } finally { loading = null; }
   })();
@@ -71,6 +71,9 @@ export async function removeFromCache(id: OnDeviceModelId) {
   set({ cached: false });
 }
 
+export const errorText = (e: unknown) => (e instanceof Error || e instanceof DOMException ? e.message : typeof e === "string" ? e : (e as { message?: string })?.message ?? JSON.stringify(e) ?? "unknown error");
+const DEVICE_LOST = /device (was )?lost|instance reference no longer exists|instance dropped|out of memory|OOM/i;
+
 export const stripThinking = (t: string) => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
 
 export async function chat(messages: { role: "system" | "user" | "assistant"; content: string }[], opts: { maxTokens: number; signal?: AbortSignal; timeoutMs: number }): Promise<string> {
@@ -85,8 +88,16 @@ export async function chat(messages: { role: "system" | "user" | "assistant"; co
     if (r.choices[0]?.finish_reason === "abort") throw new Error(opts.signal?.aborted ? "aborted" : "on-device-timeout");
     set({ tokensPerSecond: n && ms ? Math.round((n / ms) * 10000) / 10 : undefined });
     return stripThinking(r.choices[0]?.message?.content ?? "");
+  } catch (err) {
+    const msg = errorText(err);
+    if (DEVICE_LOST.test(msg)) {
+      // The GPU dropped the model (memory pressure, driver reset, sleep). Stop using it this session; Muse falls back.
+      engine = null;
+      set({ phase: "error", error: msg, detail: "The graphics device stopped the model (often low GPU memory). Muse is using its local knowledge engine. Try a smaller Qwen3 model or reload." });
+    }
+    throw new Error(msg);
   } finally {
     clearTimeout(timer); opts.signal?.removeEventListener("abort", onAbort);
-    if (engine) set({ phase: "ready", detail: `${modelById(state.model!).label} is running on this device.` });
+    if (engine && state.phase === "generating") set({ phase: "ready", detail: `${modelById(state.model!).label} is running on this device.` });
   }
 }
