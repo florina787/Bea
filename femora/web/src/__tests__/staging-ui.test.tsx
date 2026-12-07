@@ -1,6 +1,9 @@
 // End-to-end (jsdom) checks of the real app with and without a configured staging server. fetch is mocked:
 // these tests never reach a real server. Message text is synthetic with a marker that must never leave the browser.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// These render the whole app and type into it; shared CI runners are slower than a laptop.
+vi.setConfig({ testTimeout: 20_000 });
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -41,8 +44,8 @@ describe("live-style build (no backend configured)", () => {
     unmount();
     await app("/app/copilot");
     const box = await screen.findByLabelText("Message Muse", {}, { timeout: 3000 });
-    await u.type(box, `What is perimenopause? ${MARK}{Enter}`);
-    await screen.findByText(/perimenopause/i, { selector: "p, li, span, div" }, { timeout: 3000 }).catch(() => undefined);
+    await u.type(box, `I've been sleeping badly ${MARK}{Enter}`);
+    expect(await screen.findByText(/at least 7 hours of sleep/, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(backendCalls()).toHaveLength(0);
   });
 });
