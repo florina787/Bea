@@ -1,7 +1,11 @@
 // Adapter for the FEMORA backend (FastAPI on Cloud Run). Disabled unless VITE_MUSE_BACKEND_URL is set at build time.
-// No key ever reaches the browser. Conversation content is sent ONLY if both gates pass at the moment of the call:
-//   1. the person consented to hosted replies (privacy.hostedModel; off by default, and not offered in the UI yet), and
-//   2. a fresh, verified /v1/muse/status explicitly permits it (see backendConnection.ts).
+// No key ever reaches the browser. Conversation content is sent ONLY if every condition holds at the moment of the call
+// (generate() re-checks them immediately before the POST):
+//   1. a valid backend URL is configured;
+//   2. `allowed()` is true. As wired in registry.ts this requires BOTH the staging opt-in (privacy.stagingChecks) AND
+//      consent to hosted replies (privacy.hostedModel; off by default, and not offered in the UI yet), re-read each time;
+//   3. `permitted()` is true: a /v1/muse/status checked within the last 5 minutes, strictly validated, with
+//      hosted_request_permitted === true AND hosted_inference_enabled === true (see backendConnection.ts).
 // Otherwise generate() throws "hosted-disabled" before any network request, and the engine uses the local answer.
 import type { MuseProvider, ProviderRequest } from "./types";
 import { CHECK_INIT, parseBackendUrl } from "./backendConnection";
