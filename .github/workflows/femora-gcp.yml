@@ -33,6 +33,7 @@ concurrency:
 
 env:
   PROJECT_ID: femora-516922
+  PROJECT_NUMBER: "191446371903"
   REGION: northamerica-northeast1
   REPOSITORY: femora
   IMAGE: femora-api
@@ -139,7 +140,8 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOYER_SA }}
           token_format: id_token
-          id_token_audience: ${{ env.SERVICE_URL }}
+          # Must equal FEMORA_AUTH_AUDIENCES set by Terraform: the deterministic URL, not status.url (which can be the hash-style URL).
+          id_token_audience: https://${{ env.SERVICE }}-${{ env.PROJECT_NUMBER }}.${{ env.REGION }}.run.app
           id_token_include_email: true
       - name: Smoke-test the candidate (health, CORS, auth, limits)
         if: inputs.rollback_to_revision == ''
