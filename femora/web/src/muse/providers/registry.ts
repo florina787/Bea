@@ -1,8 +1,8 @@
 // Chooses the provider for this session. In order:
 //   1. the person's own llama.cpp server, if they enabled it in Settings (unchanged);
 //   2. an on-device model, if one has been registered (extension point for WebGPU Qwen; nothing registers yet);
-//   3. the FEMORA backend, only if configured at build time AND the person consented to hosted replies AND a fresh,
-//      verified /v1/muse/status permits it (never true today: hosted inference is disabled);
+//   3. the FEMORA backend, only if configured at build time AND the person turned on staging checks AND consented to
+//      hosted replies AND a fresh, verified /v1/muse/status permits it (never true today: hosted inference is disabled);
 //   4. the local knowledge engine.
 import { load } from "../../lib/storage";
 import { DEFAULT_LLAMA, type LlamaConfig } from "../../modules/conversation/llamaProvider";
@@ -24,6 +24,7 @@ export function activeMuseProvider(connection: BackendConnection = stagingConnec
   const llama = load<LlamaConfig>("llama", DEFAULT_LLAMA);
   if (llama.enabled) return userServerProvider(llama);
   if (onDevice?.available()) return onDevice;
-  const backend = backendProvider(connection.url, () => loadPrivacy().hostedModel, undefined, () => connection.inferencePermitted());
+  const consent = () => { const p = loadPrivacy(); return p.stagingChecks && p.hostedModel; };   // both, every time
+  const backend = backendProvider(connection.url, consent, undefined, () => connection.inferencePermitted());
   return backend.available() ? backend : localProvider;
 }

@@ -1,0 +1,71 @@
+# Checks for pull requests that touch the FEMORA web app. Verification only: it never deploys GitHub Pages or
+# Cloud Run, uses no secrets, and has read-only repository access. The Pages deployment lives in femora-pages.yml.
+name: FEMORA web CI
+
+on:
+  pull_request:
+    paths:
+      - "femora/web/**"
+      - ".github/workflows/femora-web-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: femora-web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, tests, evals, builds and secrets scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: femora/web
+    env:
+      STAGING_URL: https://femora-api-staging-191446371903.northamerica-northeast1.run.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: femora/web/package-lock.json
+      - name: Install from the lockfile
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit and integration tests (real network is blocked in tests)
+        run: npm test
+      - name: Muse evaluation suite
+        run: npm run eval
+
+      - name: Pages-style production build (no backend URL)
+        run: npm run build
+        env:
+          FEMORA_BASE: /Bea/
+          VITE_SITE_URL: https://florina787.github.io/Bea/
+      - name: Secrets scan of the built site
+        run: npm run check:dist
+      - name: Pages build contains no backend URL
+        run: |
+          if grep -rlE 'run\.app|femora-api-staging' dist; then
+            echo "::error::A backend URL was found in the Pages-style build. The live site must stay disconnected."; exit 1
+          fi
+          echo "No backend URL in $(find dist -type f | wc -l) built files."
+
+      - name: Staging-mode build (status checks only)
+        run: npx vite build --mode staging --outDir dist-staging
+        env:
+          VITE_MUSE_BACKEND_URL: ${{ env.STAGING_URL }}
+      - name: Staging build is configured and secret-free
+        run: |
+          grep -rlF "$STAGING_URL" dist-staging >/dev/null || { echo "::error::Staging URL missing from the staging build."; exit 1; }
+          if grep -rlE 'sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|ghp_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC )?PRIVATE KEY-----' dist-staging; then
+            echo "::error::Something that looks like a secret is in the staging build."; exit 1
+          fi
+          echo "Staging build OK."

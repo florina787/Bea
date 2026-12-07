@@ -47,6 +47,20 @@ describe("live-style build (no backend configured)", () => {
   });
 });
 
+describe("privacy wording (live-style build)", () => {
+  it("says FEMORA has a backend, hosted AI is off, Muse works locally and nothing is sent", async () => {
+    const u = userEvent.setup();
+    await app("/app/copilot");
+    await u.click((await screen.findAllByText("Privacy & history", {}, { timeout: 3000 }))[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Privacy & history" });
+    expect(dialog).toHaveTextContent("FEMORA has a backend service, but hosted AI replies aren't switched on, so nothing you write is sent to it or to any AI service.");
+    expect(dialog).toHaveTextContent("Not available yet. Hosted AI replies are switched off, so Muse keeps answering on this device.");
+    expect(dialog).not.toHaveTextContent(/no FEMORA server yet|hasn't been built yet/);
+    expect(screen.queryByTestId("staging-privacy")).toBeNull();
+    expect(backendCalls()).toHaveLength(0);
+  });
+});
+
 describe("staging build (VITE_MUSE_BACKEND_URL set)", () => {
   beforeEach(() => vi.stubEnv("VITE_MUSE_BACKEND_URL", URL_));
 
@@ -63,6 +77,27 @@ describe("staging build (VITE_MUSE_BACKEND_URL set)", () => {
     await u.click(screen.getByRole("button", { name: "Check connection" }));
     await waitFor(() => expect(backendCalls()).toHaveLength(4));
     for (const c of backendCalls()) { expect(c.init.method).toBe("GET"); expect(c.init.body).toBeUndefined(); expect(c.init.credentials).toBe("omit"); }
+  });
+
+  it("Settings does not check on page load, even when checks are already on", async () => {
+    const { savePrivacy, DEFAULT_PRIVACY } = await import("../muse/storage/privacy");
+    savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true });
+    await app("/app/settings");
+    await screen.findByTestId("staging-server", {}, { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(backendCalls()).toHaveLength(0);
+  });
+
+  it("the privacy panel shows a short status label, not a long technical message", async () => {
+    const u = userEvent.setup();
+    const { savePrivacy, DEFAULT_PRIVACY } = await import("../muse/storage/privacy");
+    savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true });
+    await app("/app/copilot");
+    await waitFor(() => expect(backendCalls()).toHaveLength(2), { timeout: 3000 });
+    await u.click((await screen.findAllByText("Privacy & history"))[0]);
+    const line = await screen.findByTestId("staging-privacy");
+    await waitFor(() => expect(line).toHaveTextContent("Test server status: online. Status checks never include your messages."));
+    expect(line.textContent!.length).toBeLessThan(90);
   });
 
   it("with staging online and opted in, a Muse conversation sends no POST and no message content", async () => {

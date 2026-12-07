@@ -84,6 +84,8 @@ export interface BackendConnection {
   check(opts?: { force?: boolean; signal?: AbortSignal }): Promise<ConnectionSnapshot>;
   /** True only while a fresh, verified status explicitly permits hosted requests. */
   inferencePermitted(): boolean;
+  /** Forgets any cached status and circuit-breaker state (used when the person turns staging checks off). */
+  reset(): void;
   subscribe(fn: (s: ConnectionSnapshot) => void): () => void;
 }
 
@@ -148,6 +150,7 @@ export function createBackendConnection(o: ConnectionOptions): BackendConnection
     url,
     snapshot: () => ({ ...snap, inferencePermitted: snap.inferencePermitted && statusPermits(status) && now() - statusAt < freshMs }),
     inferencePermitted: () => statusPermits(status) && statusAt > 0 && now() - statusAt < freshMs,
+    reset() { status = null; statusAt = 0; failedAt = 0; set({ state: url ? "off" : "not-configured", message: MESSAGES[url ? "off" : "not-configured"], inferencePermitted: false }); },
     subscribe(fn) { subs.add(fn); return () => { subs.delete(fn); }; },
     check(opts = {}) {
       if (!url) return Promise.resolve(snap);

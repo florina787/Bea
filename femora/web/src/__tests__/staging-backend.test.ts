@@ -65,6 +65,12 @@ const SYNTHETIC_CHAT = [`I'm 47 and having hot flushes at night ${MARK}`, `My pe
 beforeEach(() => { localStorage.clear(); registerOnDeviceProvider(undefined); });
 afterEach(() => { vi.useRealTimers(); registerOnDeviceProvider(undefined); });
 
+describe("test isolation", () => {
+  it("blocks real network requests from tests", async () => {
+    await expect(fetch(`${URL_}/v1/health`)).rejects.toThrow(/Real network blocked/);
+  });
+});
+
 describe("configuration", () => {
   it("accepts only https URLs (or http on localhost) without credentials or parameters", () => {
     expect(parseBackendUrl(URL_ + "/")).toBe(URL_);
@@ -133,6 +139,27 @@ describe("connection: health, status, timeout, retry", () => {
     expect((await c.check()).state).toBe("rate-limited");
     expect(sleep.mock.calls.map((x) => x[0])).toEqual([2000, 2000]);
   });
+  it("retries 500 and reports an unverifiable server after the retries are used up", async () => {
+    const fetcher = vi.fn(async () => json({ error: "boom" }, 500));
+    const c = createBackendConnection({ url: URL_, fetcher: fetcher as unknown as typeof fetch, sleep: instant });
+    expect((await c.check()).state).toBe("unexpected");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(c.inferencePermitted()).toBe(false);
+  });
+  it("a 503 from health is retried, then reported without permission", async () => {
+    const fetcher = vi.fn(async () => json({}, 503));
+    const c = createBackendConnection({ url: URL_, fetcher: fetcher as unknown as typeof fetch, sleep: instant });
+    expect((await c.check()).inferencePermitted).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+  it("reset() forgets a cached permission immediately", async () => {
+    const s = fakeStaging({ status: { ...LIVE_STATUS, hosted_request_permitted: true, hosted_inference_enabled: true } });
+    const c = createBackendConnection({ url: URL_, fetcher: s.fetcher, sleep: instant });
+    await c.check(); expect(c.inferencePermitted()).toBe(true);
+    c.reset();
+    expect(c.inferencePermitted()).toBe(false);
+    expect(c.snapshot().state).toBe("off");
+  });
   it("does not retry 4xx", async () => {
     const fetcher = vi.fn(async () => json({}, 404));
     const c = createBackendConnection({ url: URL_, fetcher: fetcher as unknown as typeof fetch, sleep: instant });
@@ -182,7 +209,7 @@ describe("connection: health, status, timeout, retry", () => {
 });
 
 describe("provider selection", () => {
-  const conn = (permitted: boolean) => ({ url: URL_, inferencePermitted: () => permitted, snapshot: () => ({ state: "online" as const, message: "", inferencePermitted: permitted }), check: async () => ({ state: "online" as const, message: "", inferencePermitted: permitted }), subscribe: () => () => {} });
+  const conn = (permitted: boolean) => ({ url: URL_, inferencePermitted: () => permitted, snapshot: () => ({ state: "online" as const, message: "", inferencePermitted: permitted }), check: async () => ({ state: "online" as const, message: "", inferencePermitted: permitted }), reset: () => {}, subscribe: () => () => {} });
   it("defaults to the local engine", () => { expect(activeMuseProvider(conn(false))).toBe(localProvider); });
   it("an online staging server alone never selects the backend, even with hosted consent", () => {
     savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true, hostedModel: true });
@@ -192,9 +219,18 @@ describe("provider selection", () => {
     savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true, hostedModel: false });
     expect(activeMuseProvider(conn(true))).toBe(localProvider);
   });
-  it("selects the backend only when consent AND fresh server permission are both present", () => {
+  it("selects the backend only with the staging opt-in AND hosted consent AND fresh server permission", () => {
     savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true });
+    expect(activeMuseProvider(conn(true))).toBe(localProvider);              // staging checks off
+    savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true, stagingChecks: true });
     expect(activeMuseProvider(conn(true)).meta.id).toBe("femora-backend");
+  });
+  it("re-reads consent at send time: withdrawing it after selection blocks the request", async () => {
+    savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true, stagingChecks: true });
+    const p = activeMuseProvider(conn(true));
+    savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true, stagingChecks: false });
+    expect(p.available()).toBe(false);
+    await expect(p.generate({ system: "", summary: "", recent: [], grounding: [], draft: "d" })).rejects.toThrow("hosted-disabled");
   });
   it("keeps the person's own llama.cpp server first", () => {
     save("llama", { url: "http://127.0.0.1:8080", enabled: true, maxTokens: 300 });
@@ -208,6 +244,24 @@ describe("provider selection", () => {
     expect(activeMuseProvider(conn(true))).toBe(onDevice);
     registerOnDeviceProvider({ ...onDevice, available: () => false });
     expect(activeMuseProvider(conn(false))).toBe(localProvider);
+  });
+});
+
+describe("existing llama.cpp provider", () => {
+  it("is still selected first and talks only to the person's own server", async () => {
+    save("llama", { url: "http://127.0.0.1:8080", enabled: true, maxTokens: 300 });
+    savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true, hostedModel: true });
+    const staging = fakeStaging();
+    const c = createBackendConnection({ url: URL_, fetcher: staging.fetcher, sleep: instant });
+    await c.check();
+    const p = activeMuseProvider(c);
+    expect(p.meta.kind).toBe("user-server");
+    const own = vi.fn(async () => json({ choices: [{ message: { content: "Perimenopause is the time before your last period." } }] }));
+    const { userServerProvider } = await import("../muse/providers/userServerProvider");
+    const llama = userServerProvider({ url: "http://127.0.0.1:8080", enabled: true, maxTokens: 300 } as never, own as unknown as typeof fetch);
+    expect(await llama.generate({ system: "s", summary: "", recent: [{ role: "user", text: "What is perimenopause?" }], grounding: [], draft: "d" })).toMatch(/Perimenopause/);
+    expect((own.mock.calls[0] as unknown as [string])[0]).toBe("http://127.0.0.1:8080/v1/chat/completions");
+    expect(staging.calls.filter((x) => x.init.method === "POST")).toHaveLength(0);
   });
 });
 
@@ -253,6 +307,18 @@ describe("privacy: an online staging server cannot receive conversation content"
     expect(c.inferencePermitted()).toBe(true);
     await talk(activeMuseProvider(c), SYNTHETIC_CHAT);
     expect(s.calls.some((x) => x.init.method === "POST")).toBe(false);
+  });
+  it("only when both server flags are true AND both opt-ins are on would the gate open (contract check, mocked server)", async () => {
+    for (const [req, inf, expectPost] of [[false, false, false], [true, false, false], [false, true, false], [true, true, true]] as const) {
+      localStorage.clear();
+      savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true, hostedModel: true });
+      const s = fakeStaging({ status: { ...LIVE_STATUS, hosted_request_permitted: req, hosted_inference_enabled: inf } });
+      const c = createBackendConnection({ url: URL_, fetcher: s.fetcher, sleep: instant });
+      await c.check();
+      const saved = globalThis.fetch; globalThis.fetch = s.fetcher;   // the registry's provider uses global fetch
+      try { await talk(activeMuseProvider(c), [`What is perimenopause? ${MARK}`]); } finally { globalThis.fetch = saved; }
+      expect(s.calls.some((x) => x.init.method === "POST")).toBe(expectPost);
+    }
   });
   it("provider errors recorded in turn metadata are codes, never message text", async () => {
     const s = fakeStaging();
@@ -310,6 +376,30 @@ describe("useBackendStatus: automatic check only when configured and opted in", 
     await act(async () => { await result.current.check(); });
     expect(s.calls).toHaveLength(4);
     expectNoContentSent(s.calls);
+  });
+  it("the manual button re-checks after a failure even while the circuit breaker is open", async () => {
+    savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true });
+    let up = false;
+    const fetcher = vi.fn(async (u: RequestInfo | URL) => { if (!up) throw new TypeError("down"); return json(String(u).endsWith("/v1/health") ? LIVE_HEALTH : LIVE_STATUS); });
+    const connection = createBackendConnection({ url: URL_, fetcher: fetcher as unknown as typeof fetch, sleep: instant });
+    const { result } = renderHook(() => useBackendStatus({ autoCheck: true, connection }));
+    await waitFor(() => expect(result.current.snapshot.state).toBe("unreachable"));
+    up = true;
+    await act(async () => { await result.current.check(); });
+    expect(result.current.snapshot.state).toBe("online");
+  });
+  it("switching checks off clears a cached permission; switching on runs exactly one check", async () => {
+    const s = fakeStaging({ status: { ...LIVE_STATUS, hosted_request_permitted: true, hosted_inference_enabled: true } });
+    const connection = createBackendConnection({ url: URL_, fetcher: s.fetcher, sleep: instant });
+    const { result } = renderHook(() => useBackendStatus({ connection }));   // like Settings: no auto-check
+    await new Promise((r) => setTimeout(r, 20));
+    expect(s.calls).toHaveLength(0);
+    act(() => result.current.setEnabled(true));
+    await waitFor(() => expect(connection.inferencePermitted()).toBe(true));
+    expect(s.calls).toHaveLength(2);
+    act(() => result.current.setEnabled(false));
+    expect(connection.inferencePermitted()).toBe(false);
+    expect(result.current.snapshot.state).toBe("off");
   });
   it("turning the opt-in on and off is stored separately from hosted-reply consent", () => {
     const connection = createBackendConnection({ url: URL_, fetcher: fakeStaging().fetcher });

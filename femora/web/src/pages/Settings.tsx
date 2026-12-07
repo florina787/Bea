@@ -99,7 +99,7 @@ const TONE = { online: "good", "not-configured": "neutral", off: "neutral", chec
 
 /** Shown only in builds configured with a FEMORA staging server. Opting in allows status checks only. */
 function StagingServer() {
-  const b = useBackendStatus({ autoCheck: true });
+  const b = useBackendStatus();   // no automatic check here: only when switched on or the button is pressed
   if (!b.configured) return null;
   const s = b.snapshot;
   return (

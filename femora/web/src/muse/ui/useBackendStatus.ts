@@ -1,5 +1,5 @@
-// Staging connection status for the UI. Checks run once when a page mounts (only if a server is configured AND the
-// person enabled staging checks) or when they press "Check connection". No polling. Checks never block Muse:
+// Staging connection status for the UI. Checks run once when Muse opens (autoCheck; only if a server is configured AND
+// the person enabled staging checks), when they switch checks on, or when they press "Check connection". No polling. Checks never block Muse:
 // they run in the background and the chat never waits for them.
 import { useCallback, useEffect, useState } from "react";
 import { stagingConnection } from "../providers/registry";
@@ -21,7 +21,9 @@ export function useBackendStatus(opts: { autoCheck?: boolean; connection?: Backe
   const setEnabled = useCallback((on: boolean) => {
     savePrivacy({ ...loadPrivacy(), stagingChecks: on });
     setEnabledState(on);
-  }, []);
+    if (on) void conn.check({ force: true });   // the person just asked for it: one check
+    else conn.reset();                           // forget any cached status immediately
+  }, [conn]);
   const check = useCallback(() => (configured && enabled ? conn.check({ force: true }) : Promise.resolve(conn.snapshot())), [configured, enabled, conn]);
 
   const shown: ConnectionSnapshot = !configured ? { state: "not-configured", message: MESSAGES["not-configured"], inferencePermitted: false }
