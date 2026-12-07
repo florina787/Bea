@@ -15,6 +15,7 @@ import { sourceById } from "../../muse/data/sourceRegistry";
 import { entry } from "../../muse/knowledge";
 import { useMuse } from "../../muse/ui/useMuse";
 import { activeMuseProvider } from "../../muse/providers/registry";
+import { useBackendStatus } from "../../muse/ui/useBackendStatus";
 import { exportConversations, type StoredMessage } from "../../muse/storage/conversationRepository";
 import { percentile } from "../../muse/engine/latencyManager";
 
@@ -25,6 +26,7 @@ export function CopilotPage() {
   const app = useApp();
   const nav = useNavigate();
   const provider = useMemo(() => activeMuseProvider(), []);
+  useBackendStatus({ autoCheck: true });   // one background status check, only if configured and opted in; never blocks chat
   const m = useMuse({
     profileId: app.profile.id, name: app.profile.name, place: app.location?.region, provider,
     appData: () => {
@@ -222,6 +224,7 @@ function MessageRow({ msg, isLast, busy, onCopy, onRegenerate, onFeedback, onAct
 }
 
 function PrivacyPanel({ m, onClose }: { m: ReturnType<typeof useMuse>; onClose: () => void }) {
+  const staging = useBackendStatus();
   const [stats, setStats] = useState<{ n: number; p50: number; p95: number } | null>(null);
   useEffect(() => { void m.metrics.list().then((l) => { const t = l.filter((e) => e.kind === "turn").map((e) => (e as { latency: { totalMs: number } }).latency?.totalMs ?? 0); setStats({ n: t.length, p50: percentile(t, 50), p95: percentile(t, 95) }); }); }, [m.metrics, m.privacy.localDiagnostics]);
   const ref = useRef<HTMLDivElement>(null);
@@ -230,7 +233,9 @@ function PrivacyPanel({ m, onClose }: { m: ReturnType<typeof useMuse>; onClose: 
     <div className="absolute inset-0 z-10 flex items-start justify-center bg-black/30 p-4" onClick={onClose}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="muse-privacy-title" className="max-h-full w-full max-w-lg overflow-y-auto rounded-f bg-surface p-5 shadow-f outline-none" onClick={(e) => e.stopPropagation()}>
         <h2 id="muse-privacy-title" className="font-display text-xl">Privacy & history</h2>
-        <p className="mt-2 text-sm text-muted">Muse runs in your browser. Nothing you write is sent to FEMORA or any AI service. There is no FEMORA server yet.</p>
+        <p className="mt-2 text-sm text-muted">{staging.configured
+          ? <>Muse runs in your browser. Nothing you write is sent to FEMORA or any AI service. This build can check a FEMORA staging server's status ({staging.snapshot.message}) but never sends it your messages.</>
+          : <>Muse runs in your browser. Nothing you write is sent to FEMORA or any AI service. There is no FEMORA server yet.</>}</p>
         <div className="mt-4 space-y-3 text-sm">
           <label className="flex gap-3"><input type="checkbox" className="mt-1" checked={m.privacy.keepHistory} onChange={(e) => m.setPrivacy({ ...m.privacy, keepHistory: e.target.checked })} />
             <span><b>Keep my conversations on this device</b><br /><span className="text-muted">Off: conversations stay in this tab and are gone when you close it. On: saved in this browser's storage, which isn't encrypted. Anyone using this device and browser could read them.</span></span></label>

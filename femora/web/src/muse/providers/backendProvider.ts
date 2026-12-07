@@ -1,9 +1,12 @@
-// Adapter for a future FEMORA backend (e.g. FastAPI) that holds model keys server-side and authenticates users.
-// Disabled unless VITE_MUSE_BACKEND_URL is set at build time AND the user allows hosted replies. No key ever
-// reaches the browser: the backend owns provider credentials (Anthropic, OpenAI or a private model).
+// Adapter for the FEMORA backend (FastAPI on Cloud Run). Disabled unless VITE_MUSE_BACKEND_URL is set at build time.
+// No key ever reaches the browser. Conversation content is sent ONLY if both gates pass at the moment of the call:
+//   1. the person consented to hosted replies (privacy.hostedModel; off by default, and not offered in the UI yet), and
+//   2. a fresh, verified /v1/muse/status explicitly permits it (see backendConnection.ts).
+// Otherwise generate() throws "hosted-disabled" before any network request, and the engine uses the local answer.
 import type { MuseProvider, ProviderRequest } from "./types";
+import { CHECK_INIT, parseBackendUrl } from "./backendConnection";
 
-export const BACKEND_URL = (import.meta.env?.VITE_MUSE_BACKEND_URL as string | undefined)?.replace(/\/+$/, "") || undefined;
+export const BACKEND_URL = parseBackendUrl(import.meta.env?.VITE_MUSE_BACKEND_URL as string | undefined);
 export const TIMEOUT_MS = 15000;
 
 function withTimeout(signal?: AbortSignal) {
@@ -13,20 +16,28 @@ function withTimeout(signal?: AbortSignal) {
   return { signal: c.signal, done: () => clearTimeout(t) };
 }
 
-export function backendProvider(url = BACKEND_URL, allowed: () => boolean = () => false, fetcher: typeof fetch = (...a) => fetch(...a)): MuseProvider {
+/**
+ * @param allowed   the person's consent to send conversation content
+ * @param fetcher   injectable for tests
+ * @param permitted the server's verified permission (backendConnection.inferencePermitted). Defaults to "no".
+ */
+export function backendProvider(url = BACKEND_URL, allowed: () => boolean = () => false, fetcher: typeof fetch = (...a) => fetch(...a), permitted: () => boolean = () => false): MuseProvider {
+  const gate = () => !!url && allowed() && permitted();
   return {
     meta: { id: "femora-backend", kind: "hosted", label: url ? `FEMORA backend (${new URL(url).host})` : "FEMORA backend (not configured)" },
-    available: () => !!url && allowed(),
+    available: gate,
     async health(signal) {
       if (!url) return { ok: false, detail: "No FEMORA backend is configured for this site." };
-      const r = await fetcher(`${url}/v1/health`, { signal, credentials: "include" });
+      const r = await fetcher(`${url}/v1/health`, { ...CHECK_INIT, signal });
       return { ok: r.ok, detail: r.ok ? "Backend reachable." : `Backend answered ${r.status}.` };
     },
     async generate(req: ProviderRequest, signal?: AbortSignal) {
       if (!url) throw new Error("not-configured");
+      if (!gate()) throw new Error("hosted-disabled");   // checked again here, immediately before sending
       const w = withTimeout(signal);
       try {
-        const r = await fetcher(`${url}/v1/muse/respond`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal: w.signal });
+        const r = await fetcher(`${url}/v1/muse/respond`, { method: "POST", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req), signal: w.signal });
+        if (r.status === 503) throw new Error("hosted-disabled");
         if (!r.ok) throw new Error(`backend-${r.status}`);
         const j = (await r.json()) as { text?: string };
         if (!j.text?.trim()) throw new Error("empty");
