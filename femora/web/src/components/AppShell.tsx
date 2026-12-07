@@ -15,7 +15,7 @@ import { TourOverlay } from "../modules/onboarding/TourOverlay";
 import { tourStore } from "../modules/onboarding/tours";
 import { usePersistent } from "../lib/usePersistent";
 import { setProvider } from "../modules/conversation/router";
-import { llamaProvider, DEFAULT_LLAMA, type LlamaConfig } from "../modules/conversation/llamaProvider";
+import { llamaProvider, DEFAULT_LLAMA, configUsable, type LlamaConfig } from "../modules/conversation/llamaProvider";
 
 function useOnline() {
   const [on, setOn] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
@@ -34,7 +34,7 @@ export function AppShell() {
   const [onboarded, setOnboarded] = usePersistent("onboarded", () => false);
   useEffect(() => { const t = new URLSearchParams(loc.search).get("tour"); if (t) tourStore.start(t); }, [loc.search]);
   useEffect(() => { setBell(false); }, [loc.pathname]);
-  useEffect(() => { const c = load<LlamaConfig>("llama", DEFAULT_LLAMA); if (c.enabled) setProvider(llamaProvider(c)); }, []);
+  useEffect(() => { const c = load<LlamaConfig>("llama", DEFAULT_LLAMA); if (c.enabled && configUsable(c)) setProvider(llamaProvider(c)); }, []);
   const unread = app.notices.filter((n) => !n.read).length;
 
   return (
