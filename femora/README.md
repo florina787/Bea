@@ -394,6 +394,7 @@ Accessibility, best practices and SEO score **100 on every page**. Getting there
 | Area | Status |
 |---|---|
 | Talk to Muse (offline library, safety rules, consented memory, llama.cpp adapter, "Ask Muse how to") | ✅ Available |
+| On-device Muse model: Qwen3-4B / 1.7B / 0.6B in the browser via WebGPU (opt-in, no account or key, conversations stay on the device) — see [docs/QWEN_ON_DEVICE.md](docs/QWEN_ON_DEVICE.md) | ✅ Available on WebGPU devices; local engine elsewhere |
 | Menopause journey, forecasting from real data, doctor-ready summary | ✅ Available |
 | Health dashboard, food & sugar %, health planner, MedScan | ✅ Available |
 | Guardian: emergency call, SOS drafts, check-ins, emergency card | ✅ Available |
