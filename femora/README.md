@@ -401,6 +401,7 @@ Accessibility, best practices and SEO score **100 on every page**. Getting there
 | Welcome flow, guided tours, help centre | ✅ Available |
 | Automatic missed-check-in alerts, live location, push when closed | 🗺️ Needs a secure server or the mobile app |
 | Clinician discovery (MedAccess integration), member circles, accounts & sync | 🗺️ Roadmap |
+| Google Cloud backend (stateless FastAPI on Cloud Run, $0 design): [deployment plan](docs/GCP_DEPLOYMENT.md) · [costs](docs/GCP_COST_ANALYSIS.md) · [security](docs/GCP_SECURITY_CHECKLIST.md) | 🗺️ Built and tested; not deployed until approved |
 | Clinical validation | ⏳ Not yet; Muse is not a medical device |
 
 ```mermaid

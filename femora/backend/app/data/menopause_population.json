@@ -1,0 +1,21 @@
+{
+  "dataset": "NHANES 2013–2018 Reproductive Health Questionnaire (RHQ)",
+  "licence": "Public domain (US CDC/NCHS)",
+  "source": "https://wwwn.cdc.gov/nchs/nhanes/",
+  "derived_from": "femora/ml/reports/metrics.json",
+  "not_individual": true,
+  "type": "population aggregate",
+  "cohort_flow": {
+    "women_in_rhq_files": 10375,
+    "women_aged_20_64": 6474,
+    "after_excluding_surgical_pregnancy_breastfeeding": 5561,
+    "analysis_cohort": 4640,
+    "natural_menopause_events": 1221
+  },
+  "km_median_age_natural_menopause": 51.0,
+  "caveats": [
+    "Describes a US survey population, not any individual.",
+    "Associations only; not causal and not a diagnosis.",
+    "Self-reported ages; surgical menopause, pregnancy and breastfeeding excluded."
+  ]
+}

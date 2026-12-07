@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars only if you need to change a default. Nothing here is secret.
+# region            = "northamerica-northeast1"
+# staging_public    = true
+# enable_production = false   # set true only after explicit approval
