@@ -132,8 +132,7 @@ jobs:
           gcloud run deploy "$SERVICE" --region "$REGION" --image "$IMG" --no-traffic --tag candidate \
             --update-env-vars "FEMORA_VERSION=${GITHUB_SHA::12}" --quiet
           DESC=$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json)
-          CANDIDATE=$(jq -r '.status.traffic[] | select(.tag == "candidate") | .url' <<<"$DESC" | head -1)
-          test -n "$CANDIDATE" || { echo "No candidate URL found"; exit 1; }
+          CANDIDATE=$(bash femora/infra/gcp/scripts/candidate-url.sh <<<"$DESC") # fails loudly if missing
           echo "CANDIDATE=$CANDIDATE" >> "$GITHUB_ENV"
           echo "SERVICE_URL=$(jq -r '.status.url' <<<"$DESC")" >> "$GITHUB_ENV"
       - id: idtoken
