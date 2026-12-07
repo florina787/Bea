@@ -15,6 +15,7 @@ import { sourceById } from "../../muse/data/sourceRegistry";
 import { entry } from "../../muse/knowledge";
 import { useMuse } from "../../muse/ui/useMuse";
 import { activeMuseProvider } from "../../muse/providers/registry";
+import { useBackendStatus } from "../../muse/ui/useBackendStatus";
 import { exportConversations, type StoredMessage } from "../../muse/storage/conversationRepository";
 import { percentile } from "../../muse/engine/latencyManager";
 
@@ -25,6 +26,7 @@ export function CopilotPage() {
   const app = useApp();
   const nav = useNavigate();
   const provider = useMemo(() => activeMuseProvider(), []);
+  useBackendStatus({ autoCheck: true });   // one background status check, only if configured and opted in; never blocks chat
   const m = useMuse({
     profileId: app.profile.id, name: app.profile.name, place: app.location?.region, provider,
     appData: () => {
@@ -221,7 +223,12 @@ function MessageRow({ msg, isLast, busy, onCopy, onRegenerate, onFeedback, onAct
   );
 }
 
+const STAGING_LABEL: Record<ReturnType<typeof useBackendStatus>["snapshot"]["state"], string> = {
+  "not-configured": "not set up", off: "off", checking: "checking…", online: "online", unreachable: "not reachable", timeout: "not reachable", "rate-limited": "busy", unexpected: "not verified",
+};
+
 function PrivacyPanel({ m, onClose }: { m: ReturnType<typeof useMuse>; onClose: () => void }) {
+  const staging = useBackendStatus();
   const [stats, setStats] = useState<{ n: number; p50: number; p95: number } | null>(null);
   useEffect(() => { void m.metrics.list().then((l) => { const t = l.filter((e) => e.kind === "turn").map((e) => (e as { latency: { totalMs: number } }).latency?.totalMs ?? 0); setStats({ n: t.length, p50: percentile(t, 50), p95: percentile(t, 95) }); }); }, [m.metrics, m.privacy.localDiagnostics]);
   const ref = useRef<HTMLDivElement>(null);
@@ -230,7 +237,8 @@ function PrivacyPanel({ m, onClose }: { m: ReturnType<typeof useMuse>; onClose: 
     <div className="absolute inset-0 z-10 flex items-start justify-center bg-black/30 p-4" onClick={onClose}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="muse-privacy-title" className="max-h-full w-full max-w-lg overflow-y-auto rounded-f bg-surface p-5 shadow-f outline-none" onClick={(e) => e.stopPropagation()}>
         <h2 id="muse-privacy-title" className="font-display text-xl">Privacy & history</h2>
-        <p className="mt-2 text-sm text-muted">Muse runs in your browser. Nothing you write is sent to FEMORA or any AI service. There is no FEMORA server yet.</p>
+        <p className="mt-2 text-sm text-muted">Muse answers right here in your browser. FEMORA has a backend service, but hosted AI replies aren't switched on, so nothing you write is sent to it or to any AI service.</p>
+        {staging.configured && <p className="mt-2 text-sm text-muted" data-testid="staging-privacy">Test server status: <b>{STAGING_LABEL[staging.snapshot.state]}</b>. Status checks never include your messages.</p>}
         <div className="mt-4 space-y-3 text-sm">
           <label className="flex gap-3"><input type="checkbox" className="mt-1" checked={m.privacy.keepHistory} onChange={(e) => m.setPrivacy({ ...m.privacy, keepHistory: e.target.checked })} />
             <span><b>Keep my conversations on this device</b><br /><span className="text-muted">Off: conversations stay in this tab and are gone when you close it. On: saved in this browser's storage, which isn't encrypted. Anyone using this device and browser could read them.</span></span></label>
@@ -238,7 +246,7 @@ function PrivacyPanel({ m, onClose }: { m: ReturnType<typeof useMuse>; onClose: 
             <span><b>Keep anonymous quality metrics on this device</b><br /><span className="text-muted">Response times, topic categories and your thumbs up/down. Never the text of your messages. Never sent anywhere.</span>
               {m.privacy.localDiagnostics && stats && <span className="mt-1 block text-xs">{stats.n} replies measured · median {stats.p50.toFixed(1)} ms · 95th percentile {stats.p95.toFixed(1)} ms</span>}</span></label>
           <label className="flex gap-3 opacity-70"><input type="checkbox" className="mt-1" disabled checked={false} readOnly />
-            <span><b>Use a hosted AI model</b><br /><span className="text-muted">Not available. This needs a secure FEMORA backend that keeps model keys off your device, and that hasn't been built yet.</span></span></label>
+            <span><b>Use a hosted AI model</b><br /><span className="text-muted">Not available yet. Hosted AI replies are switched off, so Muse keeps answering on this device.</span></span></label>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
           <Button onClick={() => { if (confirm("Delete all Muse conversations from this browser?")) m.deleteAll(); }}><Trash2 size={15} /> Delete all conversations</Button>

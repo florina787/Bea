@@ -4,9 +4,10 @@ import { readEnvelope, writeEnvelope } from "./schema";
 export interface MusePrivacy {
   keepHistory: boolean;        // save conversations on this device between visits (otherwise: this tab only)
   localDiagnostics: boolean;   // keep anonymous quality metrics (no message text) on this device
-  hostedModel: boolean;        // allow sending conversation context to a configured FEMORA backend (none exists yet)
+  hostedModel: boolean;        // allow sending conversation context to a configured FEMORA backend (not offered yet)
+  stagingChecks: boolean;      // allow health/status GET checks to a configured FEMORA staging server. Never sends messages.
 }
-export const DEFAULT_PRIVACY: MusePrivacy = { keepHistory: false, localDiagnostics: false, hostedModel: false };
+export const DEFAULT_PRIVACY: MusePrivacy = { keepHistory: false, localDiagnostics: false, hostedModel: false, stagingChecks: false };
 const KEY = "muse:privacy";
 export const PRIVACY_SCHEMA = 1;
 

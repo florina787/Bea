@@ -10,6 +10,7 @@ import { REGIONS } from "../modules/nutrition/foods";
 import { DEFAULT_LLAMA, llamaProvider, testLlama, type LlamaConfig } from "../modules/conversation/llamaProvider";
 import { setProvider } from "../modules/conversation/router";
 import { scriptedProvider } from "../modules/conversation/scriptedProvider";
+import { useBackendStatus } from "../muse/ui/useBackendStatus";
 
 function exportAll() {
   const data = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith(prefix())).map((k) => [k, JSON.parse(localStorage.getItem(k) ?? "null")]));
@@ -76,6 +77,7 @@ export function Settings() {
         </div>
         {status && <p className="mt-2 text-sm" role="status">{status}</p>}
         <p className="mt-2 text-xs text-muted">Safety rules, reminders and all numbers stay deterministic; the model only writes conversation. If the server stops, Muse falls back to offline mode.</p>
+        <StagingServer />
       </Card>
 
       <Card title="Memory" actions={<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={app.memoryEnabled} onChange={(e) => app.setMemoryEnabled(e.target.checked)} /> Allow Muse to remember approved facts</label>}>
@@ -89,6 +91,29 @@ export function Settings() {
         <div className="mt-3 flex flex-wrap gap-2"><Button onClick={exportAll}><Download size={16} /> Export my data</Button>
           <Button variant="danger" onClick={() => { if (confirm("Delete all FEMORA Muse data in this browser? This can't be undone.")) { resetDemo(); location.reload(); } }}><Trash2 size={16} /> Delete all my data</Button></div>
       </Card>
+    </div>
+  );
+}
+
+const TONE = { online: "good", "not-configured": "neutral", off: "neutral", checking: "neutral" } as const;
+
+/** Shown only in builds configured with a FEMORA staging server. Opting in allows status checks only. */
+function StagingServer() {
+  const b = useBackendStatus();   // no automatic check here: only when switched on or the button is pressed
+  if (!b.configured) return null;
+  const s = b.snapshot;
+  return (
+    <div className="mt-4 border-t border-line pt-4" data-testid="staging-server">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <b>FEMORA staging server</b><span className="text-muted">{b.host}</span>
+        <Badge tone={(TONE as Record<string, "good" | "neutral">)[s.state] ?? "warn"}>{s.state === "online" ? "Online" : s.state === "off" ? "Off" : s.state === "checking" ? "Checking…" : "Not available"}</Badge>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={b.enabled} onChange={(e) => b.setEnabled(e.target.checked)} /> Check the staging server's status</label>
+        <Button size="sm" disabled={!b.enabled || s.state === "checking"} onClick={() => { void b.check(); }}>Check connection</Button>
+      </div>
+      <p className="mt-2 text-sm" role="status">{s.message}{s.version ? ` (version ${s.version})` : ""}</p>
+      <p className="mt-1 text-xs text-muted">Status checks ask only "are you up?" and "are hosted replies allowed?". They carry no messages, health details or account information, and send no cookies. Your browser's IP address is visible to the server, as with any website. Hosted replies are off, so your conversations are never sent.</p>
     </div>
   );
 }
