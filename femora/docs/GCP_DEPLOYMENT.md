@@ -126,9 +126,13 @@ git clone https://github.com/florina787/Bea.git && cd Bea
 git checkout feature/femora-gcp-deployment
 cd femora/infra/gcp
 terraform -version   # Cloud Shell ships Terraform; the code needs >= 1.9
+# Terraform's google provider needs these two APIs to enable the others. Both are free.
+gcloud services enable cloudresourcemanager.googleapis.com serviceusage.googleapis.com
 terraform init
 terraform plan -out=femora.tfplan
 ```
+
+Cloud Shell's built-in `terraform` may be a placeholder that only prints install instructions. If so, install the official binary into `~/bin` and verify it against HashiCorp's `SHA256SUMS` file.
 
 Review the plan. Expect **17 to add, 0 to change, 0 to destroy**: 5 APIs, 1 registry, 2 SAs, 3 IAM bindings (registry writer, SA user, service-agent reader), 1 pool, 1 provider, 1 WIF binding, 1 Cloud Run service, 1 `run.developer` binding and 1 `allUsers` invoker binding. Nothing else should appear.
 
