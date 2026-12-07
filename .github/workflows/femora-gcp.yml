@@ -1,0 +1,168 @@
+name: FEMORA API (GCP Cloud Run)
+
+# Separate from the GitHub Pages workflow, which is untouched.
+#  - Pull requests: backend tests, dependency audit, container build + smoke test, Terraform validation.
+#    No Google Cloud access is used for any of this.
+#  - Deployment: manual only (workflow_dispatch), into a protected GitHub environment that requires approval.
+#    Auth is Workload Identity Federation: no service-account keys, no tokens to create or paste.
+#    A new revision receives traffic only after its smoke tests pass.
+on:
+  pull_request:
+    paths:
+      - "femora/backend/**"
+      - "femora/infra/gcp/**"
+      - ".github/workflows/femora-gcp.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Environment to deploy"
+        type: choice
+        options: [staging, production]
+        default: staging
+      rollback_to_revision:
+        description: "Optional: route 100% traffic back to this existing revision instead of deploying"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: femora-gcp-${{ github.event.inputs.target || 'pr' }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: femora-516922
+  PROJECT_NUMBER: "191446371903"
+  REGION: northamerica-northeast1
+  REPOSITORY: femora
+  IMAGE: femora-api
+
+jobs:
+  test:
+    name: Backend tests and audit
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: femora/backend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - run: pip install --require-hashes --no-deps -r requirements.lock && pip install pytest==9.2.0 httpx==0.29.0 pip-audit==2.10.1
+      - name: Unit and API contract tests
+        run: python -m pytest -q
+      - name: Dependency vulnerability audit
+        run: pip-audit -r requirements.lock --no-deps --strict
+
+  container:
+    name: Container build and smoke test
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: docker build -t femora-api:ci femora/backend
+      - name: Run like Cloud Run (read-only filesystem) and probe
+        run: |
+          docker run -d --name api --read-only --tmpfs /tmp -p 8080:8080 -e FEMORA_ENV=staging femora-api:ci
+          for i in $(seq 1 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          curl -fs localhost:8080/readyz
+          curl -fs localhost:8080/v1/health | grep -q '"budget_usd":0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/v1/muse/respond -H 'Content-Type: application/json' -d '{"system":"s","draft":"d"}')" = 503
+          test "$(docker exec api id -u)" = 10001
+          curl -s "localhost:8080/v1/health?symptom=PRIVATE" >/dev/null
+          ! docker logs api 2>&1 | grep -q "PRIVATE" || { echo "Query strings reached the logs"; exit 1; }
+          ! docker logs api 2>&1 | grep -qE '"(GET|POST) /' || { echo "Access log is enabled"; exit 1; }
+          docker rm -f api
+
+  terraform:
+    name: Terraform validation (no state, no credentials)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: femora/infra/gcp } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - name: Cost and security policy checks
+        run: pip install pytest==9.2.0 && python -m pytest -q tests
+
+  deploy:
+    name: Deploy to ${{ inputs.target }}
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'florina787/Bea'
+    needs: [test, container, terraform]
+    runs-on: ubuntu-latest
+    environment: gcp-${{ inputs.target }} # protected: requires the owner's approval in GitHub
+    permissions:
+      contents: read
+      id-token: write # lets GitHub issue the short-lived OIDC token used for Workload Identity Federation
+    env:
+      SERVICE: ${{ inputs.target == 'production' && 'femora-api' || 'femora-api-staging' }}
+    steps:
+      - name: Refuse unless configured and (for production) explicitly enabled
+        run: |
+          test -n "${{ vars.GCP_WIF_PROVIDER }}" && test -n "${{ vars.GCP_DEPLOYER_SA }}" || { echo "Run Terraform first and set the GCP_WIF_PROVIDER / GCP_DEPLOYER_SA repository variables."; exit 1; }
+          if [ "${{ inputs.target }}" = "production" ] && [ "${{ vars.GCP_PRODUCTION_ENABLED }}" != "true" ]; then echo "Production is not enabled (GCP_PRODUCTION_ENABLED != true)."; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Roll back (if requested) and stop
+        if: inputs.rollback_to_revision != ''
+        run: |
+          gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-revisions "${{ inputs.rollback_to_revision }}=100"
+          gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.traffic)'
+      - name: Build and push image
+        if: inputs.rollback_to_revision == ''
+        run: |
+          IMG="$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${GITHUB_SHA::12}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -t "$IMG" femora/backend
+          docker push "$IMG"
+          echo "IMG=$IMG" >> "$GITHUB_ENV"
+      - name: Deploy new revision with no traffic
+        if: inputs.rollback_to_revision == ''
+        run: |
+          gcloud run deploy "$SERVICE" --region "$REGION" --image "$IMG" --no-traffic --tag candidate \
+            --update-env-vars "FEMORA_VERSION=${GITHUB_SHA::12}" --quiet
+          DESC=$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json)
+          CANDIDATE=$(bash femora/infra/gcp/scripts/candidate-url.sh <<<"$DESC") # fails loudly if missing
+          echo "CANDIDATE=$CANDIDATE" >> "$GITHUB_ENV"
+          echo "SERVICE_URL=$(jq -r '.status.url' <<<"$DESC")" >> "$GITHUB_ENV"
+      - id: idtoken
+        if: inputs.rollback_to_revision == ''
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+          token_format: id_token
+          # Must equal FEMORA_AUTH_AUDIENCES set by Terraform: the deterministic URL, not status.url (which can be the hash-style URL).
+          id_token_audience: https://${{ env.SERVICE }}-${{ env.PROJECT_NUMBER }}.${{ env.REGION }}.run.app
+          id_token_include_email: true
+      - name: Smoke-test the candidate (health, CORS, auth, limits)
+        if: inputs.rollback_to_revision == ''
+        env:
+          TOKEN: ${{ steps.idtoken.outputs.id_token }}
+        run: |
+          set -e
+          U="$CANDIDATE"; O="https://florina787.github.io"
+          curl -fs "$U/v1/health" | tee /dev/stderr | grep -q '"budget_usd":0'
+          curl -fs "$U/v1/muse/status" | grep -q '"hosted_request_permitted":false'
+          curl -s -D - -o /dev/null "$U/v1/health" -H "Origin: $O" | grep -qi "access-control-allow-origin: $O"
+          ! curl -s -D - -o /dev/null "$U/v1/health" -H "Origin: https://evil.example" | grep -qi "access-control-allow-origin"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$U/v1/ops/whoami")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$U/v1/ops/whoami" -H "Authorization: Bearer $TOKEN")" = 200
+          test "$(head -c 20000 /dev/zero | curl -s -o /dev/null -w '%{http_code}' -X POST "$U/v1/muse/respond" -H 'Content-Type: application/json' --data-binary @-)" = 413
+          echo "Candidate passed."
+      - name: Shift traffic to the tested revision
+        if: inputs.rollback_to_revision == ''
+        run: |
+          gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest
+          curl -fs "$SERVICE_URL/v1/health"
+          echo "### Deployed $SERVICE: $SERVICE_URL (image $IMG)" >> "$GITHUB_STEP_SUMMARY"
