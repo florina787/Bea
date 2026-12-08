@@ -87,14 +87,14 @@ async function page() {
   return render(<AppStateProvider><MemoryRouter initialEntries={["/app/records"]}><AppRoutes /></MemoryRouter></AppStateProvider>);
 }
 beforeEach(() => { vi.resetModules(); sessionStorage.clear(); stubFetch(); });
-afterEach(() => { vi.unstubAllEnvs(); globalThis.fetch = realFetch; window.location.hash = ""; });
+afterEach(() => { vi.unstubAllEnvs(); globalThis.fetch = realFetch; });
 
 describe("public build (no backend URL)", () => {
   it("shows the synthetic sample, answers from it, and makes no network request at all", async () => {
     const u = userEvent.setup();
     await page();
     expect(await screen.findByRole("heading", { name: "My Health Records" })).toBeInTheDocument();
-    expect(screen.getByText(/isn't connected to the FEMORA server yet/)).toBeInTheDocument();
+    expect(screen.getByText(/isn't connected to the FEMORA server/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect to Epic" })).toBeDisabled();
     await u.click(screen.getByRole("button", { name: "View synthetic sample" }));
     expect(screen.getByText("SYNTHETIC")).toBeInTheDocument();
@@ -116,20 +116,45 @@ describe("public build (no backend URL)", () => {
   });
 });
 
-describe("staging build (backend configured)", () => {
-  beforeEach(() => vi.stubEnv("VITE_MUSE_BACKEND_URL", URL_));
-  const STATUS = { enabled: true, ready: true, suspended: false, problems: [], synthetic_only: true, production_mychart: "disabled",
-    resources: ["Patient", "Observation"], scope: "openid", redirect_uri: `${URL_}/v1/epic/callback`, session_ttl_s: 3600 };
+const b64u = (o: object) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fakeIdToken = (email = "alice@example.test") => `${b64u({ alg: "RS256" })}.${b64u({ email, exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+const hdr = (init: RequestInit, k: string) => new Headers(init.headers).get(k);
+
+describe("staging build (backend + Google sign-in configured)", () => {
+  beforeEach(() => { vi.stubEnv("VITE_MUSE_BACKEND_URL", URL_); vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-web-client.apps.googleusercontent.com"); });
+  afterEach(() => { delete (window as { google?: unknown }).google; });
+  const STATUS = { enabled: true, ready: true, switched_on: true, available: true, problems: [], synthetic_only: true, production_mychart: "disabled",
+    resources: ["Patient", "Observation"], scope: "openid", redirect_uri: "https://florina787.github.io/Bea/epic-callback.html", session_ttl_s: 3600 };
+  const signIn = (email?: string) => sessionStorage.setItem("femora.google.idtoken", fakeIdToken(email));
 
   it("not configured: explains what is missing, Connect stays disabled", async () => {
-    stubFetch((u) => u.endsWith("/v1/epic/status") ? { ...STATUS, ready: false, problems: ["Epic non-production client ID not configured"] } : null);
+    stubFetch((u) => u.endsWith("/v1/epic/status") ? { ...STATUS, ready: false, available: false, problems: ["Epic non-production client ID not configured"] } : null);
     await page();
     expect(await screen.findByText(/Waiting for setup: Epic non-production client ID not configured/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect to Epic" })).toBeDisabled();
   });
 
-  it("connect requires consent, posts it, and only navigates to Epic's own host", async () => {
+  it("switched off by the operator: says so, Connect disabled", async () => {
+    stubFetch((u) => u.endsWith("/v1/epic/status") ? { ...STATUS, switched_on: false, available: false } : null);
+    await page();
+    expect(await screen.findByText("The Epic connector is switched off by an operator.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect to Epic" })).toBeDisabled();
+  });
+
+  it("signed out: Google's sign-in button is shown and nothing personal is requested", async () => {
+    const renderButton = vi.fn();
+    (window as { google?: unknown }).google = { accounts: { id: { initialize: vi.fn(), renderButton, disableAutoSelect: vi.fn() } } };
+    stubFetch((u) => u.endsWith("/v1/epic/status") ? STATUS : null);
+    await page();
+    expect(await screen.findByText(/Sign in with Google \(an account on the demonstration list\)/)).toBeInTheDocument();
+    await waitFor(() => expect(renderButton).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Connect to Epic" })).toBeDisabled();
+    expect(calls.map((c) => c.url)).toEqual([`${URL_}/v1/epic/status`]);
+  });
+
+  it("connect requires sign-in and consent, sends the ID token, and only navigates to Epic's own host", async () => {
     const u = userEvent.setup();
+    signIn();
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, assign, hash: "", pathname: "/app/records", search: "" } as Location);
     stubFetch((url) => url.endsWith("/v1/epic/status") ? STATUS
@@ -137,38 +162,67 @@ describe("staging build (backend configured)", () => {
     await page();
     const btn = await screen.findByRole("button", { name: "Connect to Epic" });
     await waitFor(() => expect(screen.getByText("Ready to connect")).toBeInTheDocument());
+    expect(screen.getByText(/Signed in as alice@example.test/)).toBeInTheDocument();
     expect(btn).toBeDisabled();
     await u.click(screen.getByRole("checkbox"));
     await u.click(btn);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://fhir.epic.com/interconnect-fhir-oauth/oauth2/authorize?x=1"));
     const post = calls.find((c) => c.url.endsWith("/v1/epic/connect"))!;
     expect(JSON.parse(String(post.init.body))).toEqual({ consent: { version: "epic-sandbox-2026-12", sandbox_synthetic_only: true, read_only_resources: true } });
+    expect(hdr(post.init, "Authorization")).toMatch(/^Bearer ey/);
     expect(post.init.credentials).toBe("omit");
+    expect(post.init.referrerPolicy).toBe("no-referrer");
     expect(sessionStorage.getItem("femora.epic.pending")).toBe("p".repeat(43));
     vi.restoreAllMocks();
   });
 
-  it("callback: redeems the hand-off, clears it from the URL, renders the profile, disconnect erases", async () => {
+  it("callback: code and state go in the POST body only, the profile renders, disconnect erases", async () => {
     const u = userEvent.setup();
+    signIn();
     sessionStorage.setItem("femora.epic.pending", "p".repeat(43));
-    window.location.hash = "#epic=connected&handoff=" + "h".repeat(43);
+    sessionStorage.setItem("femora.epic.callback", JSON.stringify({ at: Date.now(), code: "CODE-123", state: "STATE-456" }));
     const epicProfile = { ...P, source: { ...P.source, kind: "epic-sandbox", label: "Epic on FHIR developer sandbox (synthetic test patient)" } };
     stubFetch((url, init) => url.endsWith("/v1/epic/status") ? STATUS
-      : url.endsWith("/v1/epic/session") ? { session: "s".repeat(43), expires_at: 0 }
-      : url.endsWith("/v1/epic/profile") ? ((init.headers as Record<string, string>)["X-Femora-Epic-Session"] === "s".repeat(43) ? epicProfile : null)
-      : url.endsWith("/v1/epic/disconnect") ? { erased: true, revoke: "FEMORA has deleted its copy." } : null);
+      : url.endsWith("/v1/epic/callback") ? { session: "s".repeat(43), expires_at: 0 }
+      : url.endsWith("/v1/epic/profile") ? (hdr(init, "X-Femora-Epic-Session") === "s".repeat(43) && hdr(init, "Authorization") ? epicProfile : null)
+      : url.endsWith("/v1/epic/disconnect") ? { erased: { connections: 1, pending: 0 }, revoke: "FEMORA has deleted its copy." } : null);
     await page();
     expect(await screen.findByText("Connected: Epic sandbox")).toBeInTheDocument();
-    expect(window.location.hash).toBe("");
-    expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/v1/epic/session"))!.init.body))).toEqual({ handoff: "h".repeat(43), pending_id: "p".repeat(43) });
+    const cb = calls.find((c) => c.url.endsWith("/v1/epic/callback"))!;
+    expect(cb.init.method).toBe("POST");
+    expect(JSON.parse(String(cb.init.body))).toEqual({ code: "CODE-123", state: "STATE-456", pending_id: "p".repeat(43) });
+    for (const c of calls) expect(c.url).not.toMatch(/CODE-123|STATE-456/);
+    expect(sessionStorage.getItem("femora.epic.callback")).toBeNull();
+    expect(sessionStorage.getItem("femora.epic.pending")).toBeNull();
     await u.click(screen.getByRole("button", { name: /Disconnect and erase/ }));
     expect(await screen.findByText("FEMORA has deleted its copy.")).toBeInTheDocument();
     expect(sessionStorage.getItem("femora.epic.session")).toBeNull();
+    expect(hdr(calls.find((c) => c.url.endsWith("/v1/epic/disconnect"))!.init, "Authorization")).toMatch(/^Bearer /);
     for (const c of calls) { expect(c.url.startsWith(URL_)).toBe(true); expect(c.url).not.toMatch(/11434|localhost|127\.0\.0\.1/); }
   });
 
+  it("returning from Epic without a Google session waits for sign-in; nothing is sent yet", async () => {
+    (window as { google?: unknown }).google = { accounts: { id: { initialize: vi.fn(), renderButton: vi.fn(), disableAutoSelect: vi.fn() } } };
+    sessionStorage.setItem("femora.epic.callback", JSON.stringify({ at: Date.now(), code: "CODE-123", state: "STATE-456" }));
+    stubFetch((url) => url.endsWith("/v1/epic/status") ? STATUS : null);
+    await page();
+    expect(await screen.findByText(/Epic sign-in received. Sign in with Google again to finish/)).toBeInTheDocument();
+    expect(calls.some((c) => c.url.endsWith("/v1/epic/callback"))).toBe(false);
+  });
+
+  it("a stale callback (over 10 minutes) is discarded", async () => {
+    signIn();
+    sessionStorage.setItem("femora.epic.callback", JSON.stringify({ at: Date.now() - 11 * 60_000, code: "OLD", state: "OLD" }));
+    stubFetch((url) => url.endsWith("/v1/epic/status") ? STATUS : null);
+    await page();
+    await waitFor(() => expect(screen.getByText("Ready to connect")).toBeInTheDocument());
+    expect(calls.some((c) => c.url.endsWith("/v1/epic/callback"))).toBe(false);
+    expect(sessionStorage.getItem("femora.epic.callback")).toBeNull();
+  });
+
   it("an error from Epic's callback is shown, not hidden", async () => {
-    window.location.hash = "#epic_error=access_denied";
+    signIn();
+    sessionStorage.setItem("femora.epic.callback", JSON.stringify({ at: Date.now(), error: "access_denied" }));
     stubFetch((url) => url.endsWith("/v1/epic/status") ? STATUS : null);
     await page();
     expect(await screen.findByText("You chose not to share records. Nothing was retrieved.")).toBeInTheDocument();

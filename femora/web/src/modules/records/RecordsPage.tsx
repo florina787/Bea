@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BookOpen, Clock, Database, FlaskConical, HeartPulse, Link2, Lock, Pill, RefreshCw, ShieldCheck, Sparkles, Unplug } from "lucide-react";
 import { Badge, Button, Card, Notice, PageHeader, inputCls, type Tone } from "../../components/ui";
 import sample from "./sampleProfile.json";
 import type { Flag, HealthProfile, Obs, Src, Trend } from "./types";
 import { answerFromRecords, flagText, rangeText, type RecordAnswer } from "./facts";
-import { CALLBACK_MESSAGES, EpicApiError, disconnect, epicBackendConfigured, epicStatus, fetchProfile, finishConnect, hasEpicSession, readCallbackFragment, startConnect, type EpicStatus } from "./epicClient";
+import { CALLBACK_MESSAGES, EpicApiError, disconnect, epicBackendConfigured, epicStatus, fetchProfile, finishConnect, hasEpicSession, pendingCallback, startConnect, type EpicCallback, type EpicStatus } from "./epicClient";
+import { currentUser, onSignInChange, renderSignInButton, signOut, type GoogleUser } from "../../lib/googleSignIn";
 
 const SAMPLE = sample as unknown as HealthProfile;
 const fmt = (d?: string | null) => d ? new Date(d.length === 10 ? d + "T12:00:00Z" : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—";
@@ -176,25 +177,35 @@ export function RecordsPage() {
   const [msg, setMsg] = useState<{ tone: Tone; text: string } | null>(null);
   const [agreed, setAgreed] = useState(false);
   const backend = epicBackendConfigured();
+  const [user, setUser] = useState<GoogleUser | null>(() => backend ? currentUser() : null);
+  const [cb, setCb] = useState<EpicCallback | null>(() => backend ? pendingCallback() : null);
+  const signInEl = useRef<HTMLDivElement>(null);
 
+  useEffect(() => backend ? onSignInChange(() => setUser(currentUser())) : undefined, [backend]);
   useEffect(() => {
-    const cb = readCallbackFragment(window.location.hash);
-    if (cb) history.replaceState(null, "", window.location.pathname + window.location.search);   // never keep the code in history
     if (!backend) return;
     epicStatus().then(setStatus).catch(() => setStatus(null));
+  }, [backend]);
+  useEffect(() => {
+    if (backend && !user && signInEl.current) renderSignInButton(signInEl.current).catch((e: Error) => setMsg({ tone: "warn", text: e.message }));
+  }, [backend, user, status]);
+  // After Epic: finish with the signed-in person (sign in first if this tab has no Google session), then fetch.
+  useEffect(() => {
+    if (!backend || !user) return;
     (async () => {
       try {
-        if (cb?.error) { setMsg({ tone: "warn", text: CALLBACK_MESSAGES[cb.error] ?? "The Epic sign-in did not complete." }); return; }
-        if (cb?.handoff) { setBusy("Finishing the Epic sign-in…"); await finishConnect(cb.handoff); }
+        if (cb?.error) { setMsg({ tone: "warn", text: CALLBACK_MESSAGES[cb.error] ?? "The Epic sign-in did not complete." }); setCb(null); return; }
+        if (cb?.code) { setBusy("Finishing the Epic sign-in…"); setCb(null); await finishConnect(cb); }
         if (hasEpicSession()) { setBusy("Retrieving synthetic records from Epic's sandbox…"); setSource({ kind: "epic", profile: await fetchProfile() }); }
       } catch (e) { setMsg({ tone: "warn", text: (e as EpicApiError).message }); }
       finally { setBusy(null); }
     })();
-  }, [backend]);
+  }, [backend, user, cb]);
 
-  const liveBlocked = !backend ? "This public site isn't connected to the FEMORA server yet (connecting it is a reviewed change awaiting approval)."
-    : !status ? "Checking the FEMORA server…" : !status.enabled ? "The Epic connector is switched off on the server."
-    : status.suspended ? "The Epic connector has been suspended by an operator." : !status.ready ? `Waiting for setup: ${status.problems.join("; ")}.` : null;
+  const liveBlocked = !backend ? "This public site isn't connected to the FEMORA server (connecting it is a reviewed change awaiting approval)."
+    : !status ? "Checking the FEMORA server…" : !status.enabled ? "The Epic connector is not enabled on this server."
+    : !status.ready ? `Waiting for setup: ${status.problems.join("; ")}.` : !status.switched_on ? "The Epic connector is switched off by an operator."
+    : !user ? "Sign in with Google (an account on the demonstration list) to connect." : null;
 
   async function connect() {
     setMsg(null); setBusy("Opening Epic's sandbox sign-in…");
@@ -202,7 +213,7 @@ export function RecordsPage() {
   }
   async function refresh() {
     setBusy("Refreshing from Epic's sandbox…");
-    try { setSource({ kind: "epic", profile: await fetchProfile(true) }); } catch (e) { setMsg({ tone: "warn", text: (e as EpicApiError).message }); if (!hasEpicSession()) setSource({ kind: "none" }); }
+    try { setSource({ kind: "epic", profile: await fetchProfile() }); } catch (e) { setMsg({ tone: "warn", text: (e as EpicApiError).message }); if (!hasEpicSession()) setSource({ kind: "none" }); }
     finally { setBusy(null); }
   }
   async function revoke() {
@@ -243,8 +254,12 @@ export function RecordsPage() {
             <Card title={<span className="flex items-center gap-2"><Link2 size={18} /> Live Epic sandbox</span>}>
               <p className="text-sm">Sign in at Epic's official developer sandbox as one of Epic's published synthetic MyChart test patients. FEMORA's server exchanges the authorisation code (PKCE), reads the records read-only, and keeps the access token on the server, never in your browser.</p>
               <dl className="mt-2 text-sm"><dt className="text-muted">Connection status</dt><dd className="font-medium">{liveBlocked ?? "Ready to connect"}</dd></dl>
+              {backend && status?.available && (user
+                ? <p className="mt-2 text-xs text-muted">Signed in as {user.email} · <button className="underline" onClick={signOut}>Sign out</button></p>
+                : <div className="mt-3" ref={signInEl} aria-label="Sign in with Google" />)}
+              {cb?.code && !user && <p className="mt-2 text-sm">Epic sign-in received. Sign in with Google again to finish connecting.</p>}
               {!liveBlocked && <>
-                <p className="mt-2 text-xs text-muted">Epic test patient for this demo: username <span className="font-mono">fhircamila</span>, password <span className="font-mono">epicepic1</span> (published by Epic for sandbox testing).</p>
+                <p className="mt-2 text-xs text-muted">At Epic, sign in as one of the synthetic test patients listed in <a className="underline" href="https://fhir.epic.com/Documentation?docId=testpatients" target="_blank" rel="noreferrer noopener">Epic's sandbox documentation</a>. FEMORA never sees the Epic password.</p>
                 <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1" />
                   <span>I understand this uses Epic's sandbox with synthetic test patients only, FEMORA reads {status?.resources.length ?? 10} record types read-only, and the connection is erased after at most an hour or when I disconnect.</span></label>
               </>}

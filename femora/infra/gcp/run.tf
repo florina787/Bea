@@ -53,8 +53,9 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "FEMORA_RATE_LIMIT_PER_MINUTE"
         value = "60"
       }
-      # Epic sandbox connector: staging only, off unless var.epic_mode = "sandbox". Public client + PKCE, so no
-      # client secret exists; tokens live only in the instance's memory (max_instance_count = 1).
+      # Epic sandbox connector: staging only, off unless var.epic_mode = "sandbox" AND an operator turns on the
+      # persistent switch (Firestore; absent = off). Public client + PKCE, so no client secret exists. State lives in
+      # Firestore, tokens sealed by Cloud KMS; without var.epic_storage_enabled the connector reports "not ready".
       env {
         name  = "FEMORA_EPIC_MODE"
         value = each.key == "staging" ? var.epic_mode : "off"
@@ -65,11 +66,27 @@ resource "google_cloud_run_v2_service" "api" {
       }
       env {
         name  = "FEMORA_EPIC_REDIRECT_URI"
-        value = "https://${each.value.name}-${var.project_number}.${var.region}.run.app/v1/epic/callback"
+        value = var.epic_redirect_uri
       }
       env {
-        name  = "FEMORA_EPIC_APP_RETURN_URL"
-        value = var.epic_app_return_url
+        name  = "FEMORA_EPIC_STORE"
+        value = each.key == "staging" && var.epic_storage_enabled ? "firestore" : "memory"
+      }
+      env {
+        name  = "FEMORA_EPIC_FIRESTORE_PROJECT"
+        value = each.key == "staging" && var.epic_storage_enabled ? var.project_id : ""
+      }
+      env {
+        name  = "FEMORA_EPIC_KMS_KEY"
+        value = each.key == "staging" && var.epic_storage_enabled ? google_kms_crypto_key.epic_tokens[0].id : ""
+      }
+      env {
+        name  = "FEMORA_GOOGLE_CLIENT_IDS"
+        value = each.key == "staging" ? var.epic_google_client_id : ""
+      }
+      env {
+        name  = "FEMORA_EPIC_ALLOWLIST"
+        value = each.key == "staging" ? var.epic_allowlist : ""
       }
       startup_probe {
         http_get {
