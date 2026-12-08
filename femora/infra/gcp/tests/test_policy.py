@@ -11,17 +11,29 @@ ALLOWED_RESOURCES = {
     "google_service_account", "google_service_account_iam_member", "google_iam_workload_identity_pool",
     "google_iam_workload_identity_pool_provider", "google_cloud_run_v2_service", "google_cloud_run_v2_service_iam_member",
 }
+# Phase C (reviewed in docs/PHASE_C_REMOTE_INFERENCE.md): allowed in inference.tf only, and only behind enable_inference.
+PHASE_C_RESOURCES = {
+    "google_storage_bucket", "google_project_iam_custom_role", "google_secret_manager_secret",
+    "google_secret_manager_secret_iam_member", "google_pubsub_topic", "google_pubsub_topic_iam_member",
+    "google_pubsub_subscription", "google_billing_budget",
+}
+INF = TF["inference.tf"]
+BASE = "\n".join(v for k, v in TF.items() if k != "inference.tf")
 
 
 def test_only_reviewed_resource_types():
-    used = set(re.findall(r'^resource\s+"([a-z0-9_]+)"', ALL, re.M))
+    used = set(re.findall(r'^resource\s+"([a-z0-9_]+)"', BASE, re.M))
     assert used <= ALLOWED_RESOURCES, f"New resource types need cost review: {used - ALLOWED_RESOURCES}"
+    used = set(re.findall(r'^resource\s+"([a-z0-9_]+)"', INF, re.M))
+    assert used <= ALLOWED_RESOURCES | PHASE_C_RESOURCES, f"New resource types need cost review: {used - ALLOWED_RESOURCES - PHASE_C_RESOURCES}"
 
 
 def test_no_paid_or_stateful_services():
+    for banned in ("google_storage_bucket", "google_secret_manager", "google_pubsub", "google_billing"):
+        assert f'resource "{banned}' not in BASE, banned
     for banned in ("google_sql_", "google_compute_instance", "google_vertex_ai", "google_container_cluster", "google_redis",
-                   "google_compute_global_address", "google_compute_url_map", "google_compute_backend", "google_storage_bucket",
-                   "google_secret_manager", "nvidia", "gpu", "accelerator"):
+                   "google_compute_global_address", "google_compute_url_map", "google_compute_backend", "nvidia", "gpu",
+                   "accelerator", "google_storage_bucket_object", "google_storage_bucket_iam"):
         assert banned not in ALL.lower(), banned
 
 
@@ -32,7 +44,7 @@ def test_cloud_run_scales_to_zero_and_is_capped():
     assert re.search(r"cpu_idle\s*=\s*true", run), "request-based billing (CPU only during requests)"
     assert re.search(r"startup_cpu_boost\s*=\s*false", run)
     assert 'memory = "512Mi"' in run and 'cpu = "1"' in run
-    assert 'timeout                          = "30s"' in run
+    assert 'var.enable_inference ? "300s" : "30s"' in run
 
 
 def test_production_is_off_by_default():
@@ -42,7 +54,8 @@ def test_production_is_off_by_default():
 def test_least_privilege_iam():
     for role in ("roles/owner", "roles/editor", "roles/run.admin", "roles/iam.serviceAccountAdmin", "roles/resourcemanager", "roles/billing"):
         assert role not in ALL, role
-    assert "google_project_iam" not in ALL, "no project-wide grants"
+    for grant in ("google_project_iam_member", "google_project_iam_binding", "google_project_iam_policy"):
+        assert grant not in ALL, "no project-wide grants"
     # allUsers only as Cloud Run invoker, never on accounts or the registry
     for m in re.finditer(r'resource "([a-z0-9_]+)"[^{]*\{([^}]*)allUsers', ALL):
         assert m.group(1) == "google_cloud_run_v2_service_iam_member"
@@ -61,9 +74,58 @@ def test_registry_cleanup_keeps_storage_in_free_tier():
 
 
 def test_no_secrets_or_hosted_inference_config():
-    for marker in ("HF_TOKEN", "API_KEY", "password", "private_key", "HOSTED_INFERENCE_ENABLED", "secret_key_ref"):
+    for marker in ("HF_TOKEN", "API_KEY", "password", "private_key", "HOSTED_INFERENCE_ENABLED", "secret_data"):
         assert marker.lower() not in ALL.lower(), marker
+    # The only secret reference is the allow-list, read by the staging API.
+    assert ALL.count("secret_key_ref") == 1 and "leader_allowlist" in TF["run.tf"]
 
 
 def test_apis_are_not_disabled_on_destroy():
     assert "disable_on_destroy = false" in TF["apis.tf"]
+
+
+# ---------- Phase C ----------
+
+def test_phase_c_is_off_by_default_and_gated():
+    assert re.search(r'variable "enable_inference"[^}]*default\s*=\s*false', TF["variables.tf"], re.S)
+    assert re.search(r'variable "hosted_inference"[^}]*default\s*=\s*"off"', TF["variables.tf"], re.S)
+    for m in re.finditer(r'^resource "([a-z0-9_]+)" "([a-z0-9_]+)" \{\n\s+for_each\s+=\s+([^\n]+)', INF, re.M):
+        assert "local.inference" in m.group(3) or "var.enable_inference" in m.group(3), m.group(2)
+    assert len(re.findall(r'^resource ', INF, re.M)) == len(re.findall(r'^resource "[^"]+" "[^"]+" \{\n\s+for_each', INF, re.M))
+
+
+def test_model_service_is_private_capped_and_cpu_only():
+    llm = INF.split('resource "google_cloud_run_v2_service" "llm"')[1].split("\nresource ")[0]
+    assert re.search(r"min_instance_count = 0", llm) and re.search(r"max_instance_count = 1\b", llm)
+    assert 'cpu = "8", memory = "16Gi"' in llm and "cpu_idle          = true" in llm
+    assert "max_instance_request_concurrency = 4" in llm and 'timeout                          = "300s"' in llm
+    assert "allUsers" not in INF and "allAuthenticatedUsers" not in ALL
+    invokers = re.findall(r'role\s+=\s+"roles/run.invoker"\n\s+member\s+=\s+([^\n]+)', INF)
+    assert invokers == ["local.runtime_member", '"serviceAccount:${google_service_account.killswitch_push["staging"].email}"']
+
+
+def test_killswitch_role_has_exactly_two_permissions():
+    assert 'permissions = ["run.services.getIamPolicy", "run.services.setIamPolicy"]' in INF
+    assert INF.count("google_project_iam_custom_role.killswitch") == 1   # bound once, on femora-llm-staging only
+
+
+def test_budget_is_ten_dollars_at_most_and_feeds_the_kill_switch():
+    v = TF["variables.tf"]
+    assert re.search(r'variable "inference_budget_usd"[^}]*default\s*=\s*10\b', v, re.S)
+    assert "var.inference_budget_usd <= 10" in v
+    assert "pubsub_topic                     = google_pubsub_topic.budget" in INF
+    assert '/v1/killswitch/budget' in INF and "oidc_token" in INF
+
+
+def test_state_bucket_is_private_and_versioned():
+    assert 'public_access_prevention    = "enforced"' in INF and "uniform_bucket_level_access = true" in INF
+    assert re.search(r"versioning \{\n\s+enabled = true", INF) and "prevent_destroy = true" in INF
+
+
+def test_llm_registry_keeps_two_images():
+    assert "keep_count = 2" in INF
+
+
+def test_no_billing_account_or_client_id_committed():
+    assert not re.search(r"[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}\"", ALL.replace("012345-6789AB-CDEF01", ""))
+    assert ".apps.googleusercontent.com\"" not in ALL.replace('endswith(var.google_client_id, ".apps.googleusercontent.com")', "")

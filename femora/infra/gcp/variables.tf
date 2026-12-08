@@ -47,3 +47,50 @@ variable "allowed_origins_production" {
   type    = string
   default = "https://florina787.github.io"
 }
+
+# ---------- Phase C (private inference, staging only) ----------
+variable "enable_inference" {
+  description = "Create the Phase C resources (inference.tf). Off until the owner approves the exact plan."
+  type        = bool
+  default     = false
+}
+variable "hosted_inference" {
+  description = "The manual kill switch on femora-api-staging: \"on\" or \"off\". Off by default."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["on", "off"], var.hosted_inference)
+    error_message = "hosted_inference must be \"on\" or \"off\"."
+  }
+}
+variable "llm_image" {
+  description = "Image for femora-llm-staging until CI deploys the verified femora-llm image."
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+}
+variable "google_client_id" {
+  description = "OAuth client ID for Sign in with Google (public by design). Required when enable_inference is true."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.google_client_id == "" || endswith(var.google_client_id, ".apps.googleusercontent.com")
+    error_message = "google_client_id must end with .apps.googleusercontent.com."
+  }
+}
+variable "billing_account_id" {
+  description = "Billing account for the budget (format XXXXXX-XXXXXX-XXXXXX). Set in terraform.tfvars, which is not committed."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.billing_account_id == "" || can(regex("^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$", var.billing_account_id))
+    error_message = "billing_account_id must look like 012345-6789AB-CDEF01."
+  }
+}
+variable "inference_budget_usd" {
+  type    = number
+  default = 10
+  validation {
+    condition     = var.inference_budget_usd > 0 && var.inference_budget_usd <= 10
+    error_message = "The approved budget is at most $10 per month."
+  }
+}
