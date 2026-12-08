@@ -7,8 +7,10 @@ structured error and Muse uses its on-device or local engine. Conversation text 
 the request id, status, timings, token counts and a per-instance salted hash of the user id."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 from typing import AsyncIterator
 
 from fastapi import APIRouter, Request
@@ -16,7 +18,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..config import Settings
 from ..inference import SentenceGate, Ungrounded, allowed_numbers, messages_for
-from ..limits import UsageLimiter
+from ..quota import Quotas
 from ..llm import LlmClient, LlmError, Stats
 from ..schemas import InferenceStatus, MuseRequest
 
@@ -45,8 +47,15 @@ def status_for(settings: Settings) -> InferenceStatus:
                                   "Muse falls back to this device if it is unavailable.")
 
 
-def build(settings: Settings, require_leader, limiter: UsageLimiter, llm: LlmClient | None, log: logging.Logger) -> APIRouter:
+def build(settings: Settings, require_leader, quotas: Quotas, llm: LlmClient | None, log: logging.Logger) -> APIRouter:
     router = APIRouter(prefix="/v1/muse")
+    pending: set[asyncio.Task] = set()
+
+    def charge(seconds: float) -> None:
+        # Scheduled as its own task so it completes even when the reply was cancelled by a disconnect.
+        t = asyncio.get_running_loop().create_task(quotas.record(seconds))
+        pending.add(t)
+        t.add_done_callback(pending.discard)
 
     @router.get("/status", response_model=InferenceStatus)
     def status() -> InferenceStatus:
@@ -59,16 +68,17 @@ def build(settings: Settings, require_leader, limiter: UsageLimiter, llm: LlmCli
             del body
             return _fallback(503, DISABLED["code"], DISABLED["message"], rid)
         leader = require_leader(request)          # raises 401/403/503 before any model work
-        denied = limiter.acquire(leader.sub)
+        denied = await quotas.acquire(leader.sub)
         if denied:
             log.info("inference", extra={"event": "inference_denied", "request_id": rid, "code": denied.code, "user_bucket": leader.bucket})
-            return _fallback(429, denied.code, denied.message, rid, denied.retry_after)
+            return _fallback(503 if denied.code == "QUOTA_UNAVAILABLE" else 429, denied.code, denied.message, rid, denied.retry_after)
         allowed = allowed_numbers(body)
         messages = messages_for(body)
         del body
 
         async def stream() -> AsyncIterator[bytes]:
             gate, stats, outcome, chars = SentenceGate(allowed), Stats(), "client_closed", 0
+            started = time.monotonic()
             try:
                 yield _sse("meta", {"request_id": rid, "model": settings.llm_model})
                 async for kind, value in llm.stream_chat(messages, settings.max_output_tokens, deadline_s=settings.llm_timeout_s):
@@ -94,7 +104,8 @@ def build(settings: Settings, require_leader, limiter: UsageLimiter, llm: LlmCli
                 outcome = e.code
                 yield _sse("error", {"code": e.code, "message": "The cloud model couldn't answer. Muse will answer on this device.", "fallback": "local"})
             finally:
-                limiter.release(leader.sub)
+                charge(time.monotonic() - started)
+                quotas.release(leader.sub)
                 log.info("inference", extra={"event": "inference", "request_id": rid, "code": outcome, "user_bucket": leader.bucket,
                                              "sentences": gate.released, "chars_out": chars, **{k: v for k, v in stats.public().items() if k != "done_reason"}})
 

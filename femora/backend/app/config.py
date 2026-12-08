@@ -43,6 +43,14 @@ class Settings:
     max_output_tokens: int = 384
     llm_timeout_s: int = 240                       # whole reply; Cloud Run's request timeout is 300 s
     benchmark_daily: int = 6                       # operator benchmark runs per day
+    # Persistent limits and the monthly compute meter (app/quota.py). Staging requires Firestore; memory is local only.
+    quota_store: str = "memory"                    # memory | firestore
+    firestore_project: str = ""
+    firestore_database: str = "(default)"
+    monthly_compute_cap_usd: float = 10.0          # gross Cloud Run compute for inference, before the free tier; at most 10
+    # Montréal (Tier 2) request-based rates, verified 2026-12-08: $0.0000336/vCPU-s, $0.0000035/GiB-s.
+    # femora-llm 8 vCPU + 16 GiB = $0.0003248/s; the API relay 1 vCPU + 0.5 GiB = $0.00003535/s.
+    usd_per_second: float = 0.0003248 + 0.00003535
     role: str = "api"                              # "api" or "killswitch" (same image, different routes)
     killswitch_service: str = ""                   # projects/…/locations/…/services/femora-llm-staging
     killswitch_member: str = ""                    # serviceAccount:femora-api-runtime@…
@@ -76,6 +84,10 @@ class Settings:
             max_output_tokens=min(_int("FEMORA_MAX_OUTPUT_TOKENS", 384), 512),
             llm_timeout_s=min(_int("FEMORA_LLM_TIMEOUT_S", 240), 280),
             benchmark_daily=_int("FEMORA_BENCHMARK_DAILY", 6),
+            quota_store=os.environ.get("FEMORA_QUOTA_STORE", "memory"),
+            firestore_project=os.environ.get("FEMORA_FIRESTORE_PROJECT", ""),
+            firestore_database=os.environ.get("FEMORA_FIRESTORE_DATABASE", "(default)"),
+            monthly_compute_cap_usd=min(_float("FEMORA_MONTHLY_COMPUTE_CAP_USD", 10.0), 10.0),
             role=os.environ.get("FEMORA_ROLE", "api"),
             killswitch_service=os.environ.get("FEMORA_KILLSWITCH_SERVICE", ""),
             killswitch_member=os.environ.get("FEMORA_KILLSWITCH_MEMBER", ""),
@@ -85,8 +97,17 @@ class Settings:
     @property
     def cloud_ready(self) -> bool:
         """Every condition for cloud inference, checked on each request (the kill switch is the first)."""
+        persistent = self.quota_store == "firestore" and bool(self.firestore_project)
         return (self.hosted_inference_enabled and self.environment != "production" and bool(self.llm_url)
-                and bool(self.google_client_ids) and bool(self.leader_allowlist))
+                and bool(self.google_client_ids) and bool(self.leader_allowlist) and self.monthly_compute_cap_usd > 0
+                and (persistent or self.environment in ("local", "test")))
+
+
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
 
 
 def _emails(raw: str) -> list[str]:

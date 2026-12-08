@@ -44,16 +44,19 @@ def test_paths_and_methods_used_by_the_frontend_exist(client):
     assert client.post("/v1/muse/respond", json={"system": "s", "summary": "", "recent": [], "grounding": [], "draft": "d"}).status_code == 503
 
 
-def test_credentials_include_is_supported_by_cors(client):
-    assert 'credentials: "include"' in BACKEND
-    r = client.get("/v1/health", headers={"Origin": ORIGIN})
-    assert r.headers["access-control-allow-origin"] == ORIGIN and r.headers["access-control-allow-credentials"] == "true"
+def test_browser_sends_no_cookies_and_cors_allows_the_bearer_header(client):
+    # The browser never sends cookies (credentials: "omit"); sign-in travels as an Authorization header instead.
+    assert 'credentials: "omit"' in BACKEND and 'credentials: "include"' not in BACKEND
+    assert "Authorization: `Bearer ${token}`" in BACKEND
+    r = client.options("/v1/muse/respond", headers={"Origin": ORIGIN, "Access-Control-Request-Method": "POST",
+                                                    "Access-Control-Request-Headers": "authorization,content-type"})
+    assert r.headers["access-control-allow-origin"] == ORIGIN and "authorization" in r.headers["access-control-allow-headers"].lower()
 
 
 def test_frontend_falls_back_on_any_non_ok_response():
-    # backendProvider throws on !r.ok; the conversation engine then uses the local draft (tested in the web suite).
-    assert "if (!r.ok) throw" in BACKEND
-    assert "text?: string" in BACKEND  # a 200 would need {text}; this service never returns 200 for respond
+    # backendProvider throws on !r.ok and on anything but an event stream; the engine then uses the local draft.
+    assert "if (!r.ok) {" in BACKEND and "throw new BackendError(code" in BACKEND
+    assert 'startsWith("text/event-stream")' in BACKEND and 'event === "error"' in BACKEND
 
 
 def test_exact_request_the_engine_sends_is_accepted_shape(client):

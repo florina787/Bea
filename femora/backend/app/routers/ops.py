@@ -8,6 +8,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..limits import DailyCounter
+from ..quota import Quotas
 from ..llm import LlmClient, LlmError
 from ..schemas import BenchmarkRequest
 
@@ -25,7 +26,7 @@ PROMPTS = {
 PROMPTS["cancel"] = PROMPTS["long"]
 
 
-async def _one(llm: LlmClient, prompt: str, max_tokens: int, deadline: float) -> dict:
+async def _one(llm: LlmClient, prompt: str, max_tokens: int, deadline: float, quotas: Quotas | None) -> dict:
     start = time.perf_counter()
     try:
         async for kind, value in llm.stream_chat(PROMPTS[prompt], max_tokens, deadline_s=deadline):
@@ -36,9 +37,13 @@ async def _one(llm: LlmClient, prompt: str, max_tokens: int, deadline: float) ->
         return {"ok": False, "code": "MODEL_STREAM_ENDED"}
     except LlmError as e:
         return {"ok": False, "code": e.code, "total_ms": round((time.perf_counter() - start) * 1000, 1)}
+    finally:
+        if quotas:
+            await quotas.record(time.perf_counter() - start)   # benchmarks count against the monthly meter too
 
 
-def build(require_operator, llm: LlmClient | None = None, benchmark_daily: int = 6, log: logging.Logger | None = None) -> APIRouter:
+def build(require_operator, llm: LlmClient | None = None, benchmark_daily: int = 6, log: logging.Logger | None = None,
+          quotas: Quotas | None = None) -> APIRouter:
     router = APIRouter(prefix="/v1/ops")
     runs = DailyCounter(benchmark_daily)
 
@@ -54,10 +59,12 @@ def build(require_operator, llm: LlmClient | None = None, benchmark_daily: int =
         s = request.app.state.settings
         if llm is None or s.environment == "production":
             raise HTTPException(503, {"code": "MODEL_NOT_CONFIGURED", "message": "No private model is configured here."})
+        if quotas is None or not await quotas.budget_left():
+            raise HTTPException(429, {"code": "MONTHLY_BUDGET_REACHED", "message": "This month's inference budget is used up (or the meter is unavailable)."})
         if not runs.take():
             raise HTTPException(429, {"code": "BENCHMARK_DAILY_LIMIT", "message": "Today's benchmark runs are used up."})
         wall = time.perf_counter()
-        results = await asyncio.gather(*(_one(llm, body.prompt, s.max_output_tokens, s.llm_timeout_s) for _ in range(body.concurrency)))
+        results = await asyncio.gather(*(_one(llm, body.prompt, s.max_output_tokens, s.llm_timeout_s, quotas) for _ in range(body.concurrency)))
         out = {"prompt": body.prompt, "concurrency": body.concurrency, "wall_ms": round((time.perf_counter() - wall) * 1000, 1),
                "results": results, "model": s.llm_model}
         try:

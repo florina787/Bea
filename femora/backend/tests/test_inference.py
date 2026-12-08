@@ -13,7 +13,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.inference import SentenceGate, Ungrounded, allowed_numbers, messages_for, numbers_in
 from app.killswitch import over_budget
-from app.limits import DailyCounter, UsageLimiter
+from app.limits import DailyCounter
+from app.quota import MemoryQuotaStore, Quotas
 from app.llm import LlmClient
 from app.main import create_app
 from app.schemas import MuseRequest
@@ -110,21 +111,34 @@ def test_server_rules_come_before_browser_persona():
 
 # ---------- limits ----------
 
-def test_usage_limiter_caps_and_one_reply_at_a_time():
-    t = [1_000_000.0]
-    lim = UsageLimiter(per_minute=2, per_user_daily=3, global_daily=4, clock=lambda: t[0])
-    assert lim.acquire("a") is None
-    assert lim.acquire("a").code == "REPLY_IN_PROGRESS"
-    lim.release("a")
-    assert lim.acquire("a") is None; lim.release("a")
-    assert lim.acquire("a").code == "SLOW_DOWN"
-    t[0] += 61
-    assert lim.acquire("a") is None; lim.release("a")
-    assert lim.acquire("a").code == "USER_DAILY_LIMIT"
-    assert lim.acquire("b") is None; lim.release("b")
-    assert lim.acquire("c").code == "DAILY_LIMIT_REACHED"
-    t[0] += 86_400
-    assert lim.acquire("c") is None
+def quotas(store=None, t=None, **kw):
+    t = t or [1_000_000.0]
+    args = dict(per_minute=2, per_user_daily=3, global_daily=4, monthly_cap_usd=10.0, usd_per_second=0.00036)
+    args.update(kw)
+    return Quotas(store or MemoryQuotaStore(), clock=lambda: t[0], **args), t
+
+
+def run(coro):
+    import asyncio
+    return asyncio.run(coro)
+
+
+def test_quotas_caps_and_one_reply_at_a_time():
+    q, t = quotas()
+    async def go():
+        assert await q.acquire("a") is None
+        assert (await q.acquire("a")).code == "REPLY_IN_PROGRESS"
+        q.release("a")
+        assert await q.acquire("a") is None; q.release("a")
+        assert (await q.acquire("a")).code == "SLOW_DOWN"
+        t[0] += 61
+        assert await q.acquire("a") is None; q.release("a")
+        assert (await q.acquire("a")).code == "USER_DAILY_LIMIT"
+        assert await q.acquire("b") is None; q.release("b")
+        assert (await q.acquire("c")).code == "DAILY_LIMIT_REACHED"
+        t[0] += 86_400
+        assert await q.acquire("c") is None
+    run(go())
 
 
 def test_daily_counter():
@@ -208,7 +222,7 @@ def test_model_errors_fall_back_and_release_the_slot():
     c = app_with(ollama([], status=503))
     ev = events(c.post("/v1/muse/respond", json=BODY, headers=AUTH).text)
     assert ev[-1][0] == "error" and ev[-1][1]["code"] == "MODEL_HTTP_ERROR" and ev[-1][1]["fallback"] == "local"
-    assert c.app.state.limiter.snapshot()["active"] == 0
+    assert c.app.state.quotas.active() == 0
 
 
 def test_empty_model_reply_is_an_error():
