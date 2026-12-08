@@ -1,0 +1,24 @@
+event: meta
+data: {"request_id":"…","model":"qwen3-vl:2b-instruct"}
+
+event: delta
+data: {"text":"What you describe sounds like night sweats, which are hot flushes that happen during sleep."}
+
+event: delta
+data: {"text":" They are common in perimenopause and usually pass within a few minutes."}
+
+event: delta
+data: {"text":" A cool bedroom, layered bedding and skipping alcohol in the evening can help, and a clinician can talk through treatment if they disturb your sleep."}
+
+event: delta
+data: {"text":"\n"}
+
+event: delta
+data: {"text":"\n"}
+
+event: delta
+data: {"text":"How many nights a week does this happen?"}
+
+event: done
+data: {"stats":{"first_token_ms":78.4,"total_ms":5275.6,"load_ms":4.6,"prompt_tokens":342,"prompt_ms":63.1,"output_tokens":73,"output_ms":5200.4,"done_reason":"stop","attempts":1,"tokens_per_second":14.04}}
+
