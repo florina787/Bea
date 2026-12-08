@@ -1,24 +1,103 @@
+"""Muse endpoints.
+
+/v1/muse/status is public and carries no personal data. /v1/muse/respond streams a reply from the private model only
+when every condition holds, in this order: the kill switch (FEMORA_HOSTED_INFERENCE=on, never in production), the
+configuration, a verified Google sign-in on the allow-list, and the usage limits. Otherwise it answers with a
+structured error and Muse uses its on-device or local engine. Conversation text is never stored or logged: logs carry
+the request id, status, timings, token counts and a per-instance salted hash of the user id."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+import json
+import logging
+from typing import AsyncIterator
 
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from ..config import Settings
+from ..inference import SentenceGate, Ungrounded, allowed_numbers, messages_for
+from ..limits import UsageLimiter
+from ..llm import LlmClient, LlmError, Stats
 from ..schemas import InferenceStatus, MuseRequest
 
-router = APIRouter(prefix="/v1/muse")
+DISABLED = {"code": "FREE_INFERENCE_UNAVAILABLE",
+            "message": "Hosted inference is switched off. Muse uses the on-device model or its local knowledge engine."}
+SSE_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 
 
-@router.get("/status", response_model=InferenceStatus)
-def status() -> InferenceStatus:
-    return InferenceStatus()
+def _sse(event: str, data: dict) -> bytes:
+    return f"event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n".encode()
 
 
-@router.post("/respond")
-def respond(body: MuseRequest, request: Request) -> JSONResponse:
-    """The frontend's backend provider calls this only if a backend URL is configured AND the person allowed hosted
-    replies. Under the $0 policy there is no hosted model, so the request is validated, discarded (never stored
-    or logged) and answered with a structured error; Muse then uses its on-device or local engine."""
-    del body
-    return JSONResponse(status_code=503, content={"error": {"code": "FREE_INFERENCE_UNAVAILABLE",
-        "message": "Hosted inference is disabled under FEMORA's $0 policy. Muse uses the on-device model or its local knowledge engine.",
-        "request_id": request.state.request_id, "fallback": "local"}})
+def _fallback(status: int, code: str, message: str, rid: str, retry_after: int | None = None) -> JSONResponse:
+    headers = {"Retry-After": str(retry_after)} if retry_after else None
+    return JSONResponse(status_code=status, headers=headers,
+                        content={"error": {"code": code, "message": message, "request_id": rid, "fallback": "local"}})
+
+
+def status_for(settings: Settings) -> InferenceStatus:
+    if not settings.cloud_ready:
+        return InferenceStatus()
+    return InferenceStatus(mode="cloud", hosted_inference_enabled=True, hosted_request_permitted=True,
+                           local_fallback_recommended=False, sign_in_required=True, cloud_model=settings.llm_model,
+                           cloud_runtime=settings.llm_runtime,
+                           reason="Signed-in FEMORA leaders on the allow-list may use the private cloud model. "
+                                  "Muse falls back to this device if it is unavailable.")
+
+
+def build(settings: Settings, require_leader, limiter: UsageLimiter, llm: LlmClient | None, log: logging.Logger) -> APIRouter:
+    router = APIRouter(prefix="/v1/muse")
+
+    @router.get("/status", response_model=InferenceStatus)
+    def status() -> InferenceStatus:
+        return status_for(settings)
+
+    @router.post("/respond")
+    async def respond(body: MuseRequest, request: Request):
+        rid = request.state.request_id
+        if not settings.cloud_ready or llm is None:
+            del body
+            return _fallback(503, DISABLED["code"], DISABLED["message"], rid)
+        leader = require_leader(request)          # raises 401/403/503 before any model work
+        denied = limiter.acquire(leader.sub)
+        if denied:
+            log.info("inference", extra={"event": "inference_denied", "request_id": rid, "code": denied.code, "user_bucket": leader.bucket})
+            return _fallback(429, denied.code, denied.message, rid, denied.retry_after)
+        allowed = allowed_numbers(body)
+        messages = messages_for(body)
+        del body
+
+        async def stream() -> AsyncIterator[bytes]:
+            gate, stats, outcome, chars = SentenceGate(allowed), Stats(), "client_closed", 0
+            try:
+                yield _sse("meta", {"request_id": rid, "model": settings.llm_model})
+                async for kind, value in llm.stream_chat(messages, settings.max_output_tokens, deadline_s=settings.llm_timeout_s):
+                    if kind == "delta":
+                        for sentence in gate.feed(value):
+                            chars += len(sentence)
+                            yield _sse("delta", {"text": sentence})
+                    else:
+                        stats = value
+                        for sentence in gate.finish():
+                            chars += len(sentence)
+                            yield _sse("delta", {"text": sentence})
+                if not chars:
+                    outcome = "MODEL_EMPTY"
+                    yield _sse("error", {"code": "MODEL_EMPTY", "message": "The cloud model returned nothing.", "fallback": "local"})
+                else:
+                    outcome = "ok"
+                    yield _sse("done", {"stats": stats.public()})
+            except Ungrounded:
+                outcome = "NUMBER_NOT_IN_EVIDENCE"
+                yield _sse("error", {"code": outcome, "message": "The cloud reply included a number that isn't in FEMORA's reviewed knowledge, so it wasn't used.", "fallback": "local"})
+            except LlmError as e:
+                outcome = e.code
+                yield _sse("error", {"code": e.code, "message": "The cloud model couldn't answer. Muse will answer on this device.", "fallback": "local"})
+            finally:
+                limiter.release(leader.sub)
+                log.info("inference", extra={"event": "inference", "request_id": rid, "code": outcome, "user_bucket": leader.bucket,
+                                             "sentences": gate.released, "chars_out": chars, **{k: v for k, v in stats.public().items() if k != "done_reason"}})
+
+        return StreamingResponse(stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+    return router
