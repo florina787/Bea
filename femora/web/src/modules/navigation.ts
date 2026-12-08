@@ -1,5 +1,5 @@
 // Single source of truth for navigation. Adding a module = one entry here + one route. Status is shown in the UI.
-import { Home, MessageCircleHeart, Salad, CalendarHeart, Activity, Globe2, Stethoscope, ShieldCheck, Smile, Settings, Gift, BellRing, ScanLine, Link2, LifeBuoy } from "lucide-react";
+import { Home, MessageCircleHeart, Salad, CalendarHeart, Activity, Globe2, Stethoscope, ShieldCheck, Smile, Settings, Gift, BellRing, ScanLine, Link2, LifeBuoy, FileHeart } from "lucide-react";
 import type { Status } from "../components/ui";
 
 export interface NavItem { path: string; label: string; icon: typeof Home; status: Status; milestone?: number; summary: string }
@@ -9,6 +9,7 @@ export const NAV: NavItem[] = [
   { path: "/app/copilot", label: "Talk to Muse", icon: MessageCircleHeart, status: "demonstrated", milestone: 2, summary: "Conversation engine with context, follow-up intelligence, a sourced knowledge library and independent safety rules. Runs in your browser" },
   { path: "/app/food", label: "Food & nutrition", icon: Salad, status: "demonstrated", milestone: 4, summary: "Global food diary, sugar percentage, nutrient trends" },
   { path: "/app/medscan", label: "MedScan", icon: ScanLine, status: "demonstrated", summary: "Understand your lab results and check symptoms right away" },
+  { path: "/app/records", label: "My Health Records", icon: FileHeart, status: "demonstrated", summary: "Epic SMART on FHIR sandbox demonstration with synthetic records: labs, medications, diagnoses, timeline and provenance" },
   { path: "/app/reminders", label: "Health planner", icon: BellRing, status: "demonstrated", summary: "Medication, supplements, check-ups and appointment questions" },
   { path: "/app/free-care", label: "Discover", icon: Gift, status: "demonstrated", summary: "Verified health campaigns, official programmes, yoga and spiritual zones, events you save" },
   { path: "/app/joy", label: "My Joy Map", icon: Smile, status: "demonstrated", milestone: 2, summary: "Record what brings you happiness and confidence" },

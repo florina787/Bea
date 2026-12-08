@@ -53,6 +53,24 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "FEMORA_RATE_LIMIT_PER_MINUTE"
         value = "60"
       }
+      # Epic sandbox connector: staging only, off unless var.epic_mode = "sandbox". Public client + PKCE, so no
+      # client secret exists; tokens live only in the instance's memory (max_instance_count = 1).
+      env {
+        name  = "FEMORA_EPIC_MODE"
+        value = each.key == "staging" ? var.epic_mode : "off"
+      }
+      env {
+        name  = "FEMORA_EPIC_CLIENT_ID"
+        value = each.key == "staging" ? var.epic_client_id : ""
+      }
+      env {
+        name  = "FEMORA_EPIC_REDIRECT_URI"
+        value = "https://${each.value.name}-${var.project_number}.${var.region}.run.app/v1/epic/callback"
+      }
+      env {
+        name  = "FEMORA_EPIC_APP_RETURN_URL"
+        value = var.epic_app_return_url
+      }
       startup_probe {
         http_get {
           path = "/readyz"

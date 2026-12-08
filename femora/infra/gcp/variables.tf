@@ -47,3 +47,22 @@ variable "allowed_origins_production" {
   type    = string
   default = "https://florina787.github.io"
 }
+variable "epic_mode" {
+  description = "Epic SMART on FHIR connector on STAGING: \"off\" or \"sandbox\" (Epic's public developer sandbox, synthetic patients only). Production is always off, enforced in code too."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["off", "sandbox"], var.epic_mode)
+    error_message = "epic_mode must be \"off\" or \"sandbox\"."
+  }
+}
+variable "epic_client_id" {
+  description = "Epic NON-PRODUCTION client ID from fhir.epic.com Build Apps. A public identifier (public client + PKCE), not a secret."
+  type        = string
+  default     = ""
+}
+variable "epic_app_return_url" {
+  description = "Web page the browser returns to after Epic sign-in."
+  type        = string
+  default     = "https://florina787.github.io/Bea/app/records"
+}

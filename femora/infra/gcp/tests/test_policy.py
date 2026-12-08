@@ -67,3 +67,11 @@ def test_no_secrets_or_hosted_inference_config():
 
 def test_apis_are_not_disabled_on_destroy():
     assert "disable_on_destroy = false" in TF["apis.tf"]
+
+
+def test_epic_connector_is_off_by_default_staging_only_and_secretless():
+    v, run = TF["variables.tf"], TF["run.tf"]
+    assert re.search(r'variable "epic_mode"[^}]*default\s*=\s*"off"', v, re.S)
+    assert 'value = each.key == "staging" ? var.epic_mode : "off"' in run, "production must never enable Epic"
+    assert "EPIC_CLIENT_SECRET" not in ALL, "public client + PKCE: no Epic client secret in Terraform"
+    assert "/v1/epic/callback" in run
