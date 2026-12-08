@@ -17,7 +17,7 @@ locals {
 }
 
 resource "google_project_service" "inference_apis" {
-  for_each           = var.enable_inference ? toset(["secretmanager.googleapis.com", "pubsub.googleapis.com", "billingbudgets.googleapis.com"]) : toset([])
+  for_each           = var.enable_inference ? toset(["secretmanager.googleapis.com", "pubsub.googleapis.com", "billingbudgets.googleapis.com", "firestore.googleapis.com"]) : toset([])
   service            = each.value
   disable_on_destroy = false
 }
@@ -45,6 +45,45 @@ resource "google_storage_bucket" "tfstate" {
   }
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+# ---------- persistent limits and the monthly compute meter (app/quota.py) ----------
+# Firestore Native (default) database in Montréal. Free tier: 50k reads, 20k writes, 20k deletes per day and 1 GiB, for
+# one database per project. Expected use: about 4 writes and 2 reads per reply. MERGE NOTE: the Epic PR defines the same
+# (default) database as google_firestore_database.epic; on merge keep ONE resource, created if either feature is on.
+resource "google_firestore_database" "default" {
+  for_each                          = local.inference
+  name                              = "(default)"
+  location_id                       = var.region
+  type                              = "FIRESTORE_NATIVE"
+  concurrency_mode                  = "OPTIMISTIC"
+  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_DISABLED"
+  delete_protection_state           = "DELETE_PROTECTION_ENABLED"
+  deletion_policy                   = "ABANDON"
+  depends_on                        = [google_project_service.inference_apis]
+}
+
+# TTL deletes old counters (daily: 3 days; monthly meter: 62 days). No single-field index is needed.
+resource "google_firestore_field" "quota_ttl" {
+  for_each   = var.enable_inference ? toset(["inference_quota", "inference_spend"]) : toset([])
+  database   = google_firestore_database.default["staging"].name
+  collection = each.value
+  field      = "expire_at"
+  ttl_config {}
+  index_config {}
+}
+
+# Firestore has no per-database IAM resource: a project-level grant narrowed by an IAM condition to the (default)
+# database. The only project-level grant in this configuration (tests/test_policy.py checks it).
+resource "google_project_iam_member" "runtime_firestore" {
+  for_each = local.inference
+  project  = var.project_id
+  role     = "roles/datastore.user"
+  member   = local.runtime_member
+  condition {
+    title      = "femora-default-database-only"
+    expression = "resource.name.startsWith(\"projects/${var.project_id}/databases/(default)\")"
   }
 }
 

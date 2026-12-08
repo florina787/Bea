@@ -65,6 +65,9 @@ resource "google_cloud_run_v2_service" "api" {
           FEMORA_GLOBAL_DAILY                 = "500"
           FEMORA_PER_USER_PER_MINUTE          = "6"
           FEMORA_MAX_OUTPUT_TOKENS            = "384"
+          FEMORA_QUOTA_STORE                  = "firestore"
+          FEMORA_FIRESTORE_PROJECT            = var.project_id
+          FEMORA_MONTHLY_COMPUTE_CAP_USD      = tostring(var.inference_budget_usd)
         } : {}
         content {
           name  = env.key
@@ -107,7 +110,7 @@ resource "google_cloud_run_v2_service" "api" {
   lifecycle {
     ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels, template[0].revision]
   }
-  depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull, google_secret_manager_secret_iam_member.allowlist_reader]
+  depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull, google_secret_manager_secret_iam_member.allowlist_reader, google_project_iam_member.runtime_firestore]
 }
 
 # The deployer may roll out new revisions of these services only (not create others, not change IAM).

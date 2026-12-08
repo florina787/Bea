@@ -15,7 +15,8 @@ ALLOWED_RESOURCES = {
 PHASE_C_RESOURCES = {
     "google_storage_bucket", "google_project_iam_custom_role", "google_secret_manager_secret",
     "google_secret_manager_secret_iam_member", "google_pubsub_topic", "google_pubsub_topic_iam_member",
-    "google_pubsub_subscription", "google_billing_budget",
+    "google_pubsub_subscription", "google_billing_budget", "google_firestore_database", "google_firestore_field",
+    "google_project_iam_member",
 }
 INF = TF["inference.tf"]
 BASE = "\n".join(v for k, v in TF.items() if k != "inference.tf")
@@ -54,8 +55,13 @@ def test_production_is_off_by_default():
 def test_least_privilege_iam():
     for role in ("roles/owner", "roles/editor", "roles/run.admin", "roles/iam.serviceAccountAdmin", "roles/resourcemanager", "roles/billing"):
         assert role not in ALL, role
-    for grant in ("google_project_iam_member", "google_project_iam_binding", "google_project_iam_policy"):
+    for grant in ("google_project_iam_binding", "google_project_iam_policy"):
         assert grant not in ALL, "no project-wide grants"
+    # Exactly one project-level grant: Firestore data access, conditioned to the (default) database.
+    grants = re.findall(r'resource "google_project_iam_member" "([a-z_]+)" \{(.*?)\n\}', ALL, re.S)
+    assert [g[0] for g in grants] == ["runtime_firestore"]
+    body = grants[0][1]
+    assert 'role     = "roles/datastore.user"' in body and "databases/(default)" in body and "condition {" in body
     # allUsers only as Cloud Run invoker, never on accounts or the registry
     for m in re.finditer(r'resource "([a-z0-9_]+)"[^{]*\{([^}]*)allUsers', ALL):
         assert m.group(1) == "google_cloud_run_v2_service_iam_member"
@@ -129,3 +135,10 @@ def test_llm_registry_keeps_two_images():
 def test_no_billing_account_or_client_id_committed():
     assert not re.search(r"[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}\"", ALL.replace("012345-6789AB-CDEF01", ""))
     assert ".apps.googleusercontent.com\"" not in ALL.replace('endswith(var.google_client_id, ".apps.googleusercontent.com")', "")
+
+
+def test_quota_store_is_firestore_on_staging_and_cap_follows_budget():
+    run = TF["run.tf"]
+    assert 'FEMORA_QUOTA_STORE                  = "firestore"' in run
+    assert "FEMORA_MONTHLY_COMPUTE_CAP_USD      = tostring(var.inference_budget_usd)" in run
+    assert 'point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_DISABLED"' in INF and 'deletion_policy                   = "ABANDON"' in INF

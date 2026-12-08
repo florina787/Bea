@@ -57,7 +57,7 @@ shows **no changes** (verified by `terraform test`, run `default_creates_no_phas
 Cloud Shell after reviewing the real plan output.
 
 With `enable_inference = true`, `google_client_id` and `billing_account_id` set in `terraform.tfvars` (not committed), the
-expected plan is **27 to add, 1 to change, 0 to destroy**:
+expected plan is **32 to add, 1 to change, 0 to destroy** (the 27 below plus the Firestore API, the `(default)` database, two TTL fields and one conditioned Firestore grant for the persistent limits; see `docs/phase-c/OPERATOR_RUNBOOK.md`). Run `scripts/phase-c-plan.sh` for the real plan; it refuses anything else:
 
 | # | Resource (address) | Purpose |
 |---|---|---|
