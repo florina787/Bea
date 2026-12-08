@@ -154,8 +154,15 @@ jobs:
         run: |
           set -e
           U="$CANDIDATE"; O="https://florina787.github.io"
-          curl -fs "$U/v1/health" | tee /dev/stderr | grep -q '"budget_usd":0'
-          curl -fs "$U/v1/muse/status" | grep -q '"hosted_request_permitted":false'
+          curl -fs "$U/v1/health" | tee /dev/stderr | grep -q '"stores_personal_data":false'
+          # Phase C: with hosted inference off the server must refuse; with it on, a signed-out request must be refused.
+          BODY='{"system":"s","draft":"d","recent":[{"role":"user","text":"smoke test"}]}'
+          if curl -fs "$U/v1/muse/status" | grep -q '"hosted_request_permitted":false'; then
+            test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U/v1/muse/respond" -H 'Content-Type: application/json' -d "$BODY")" = 503
+          else
+            test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U/v1/muse/respond" -H 'Content-Type: application/json' -d "$BODY")" = 401
+            test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U/v1/muse/respond" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d "$BODY")" = 401
+          fi
           curl -s -D - -o /dev/null "$U/v1/health" -H "Origin: $O" | grep -qi "access-control-allow-origin: $O"
           ! curl -s -D - -o /dev/null "$U/v1/health" -H "Origin: https://evil.example" | grep -qi "access-control-allow-origin"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$U/v1/ops/whoami")" = 401
