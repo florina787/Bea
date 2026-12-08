@@ -202,7 +202,7 @@ function MessageRow({ msg, isLast, busy, onCopy, onRegenerate, onFeedback, onAct
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                 <dt>Type</dt><dd>{TYPE_LABEL[meta.type] ?? meta.type}</dd>
                 {meta.topic && <><dt>Topic</dt><dd>{entry(meta.topic)?.title ?? meta.topic}</dd></>}
-                <dt>Made by</dt><dd>{meta.provider === "safety-rules" ? "Safety rules (run before anything else)" : meta.provider === "muse-library" ? "Muse's reviewed conversation library" : meta.provider.startsWith("muse-local") ? `Local knowledge engine, no AI model${meta.provider.includes("fallback") ? " (fallback)" : ""}` : meta.provider}</dd>
+                <dt>Made by</dt><dd>{meta.provider === "safety-rules" ? "Safety rules (run before anything else)" : meta.provider === "muse-library" ? "Muse's reviewed conversation library" : meta.provider.startsWith("muse-local") ? `Local knowledge engine, no AI model${meta.provider.includes("fallback") ? " (fallback)" : ""}` : meta.provider === "femora-backend" ? "FEMORA private cloud model (Qwen3-VL 2B, Montréal), rephrasing Muse's reviewed answer" : meta.provider}</dd>
                 <dt>Confidence</dt><dd>{meta.confidence}</dd>
                 <dt>Time</dt><dd>{meta.timings.totalMs} ms on this device</dd>
                 {meta.followUp && <><dt>Asked</dt><dd>One follow-up, because the answer would change the advice</dd></>}

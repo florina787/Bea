@@ -37,6 +37,9 @@ function fakeStaging(opts: { status?: unknown; health?: unknown } = {}) {
   return { calls, fetcher: fetcher as unknown as typeof fetch };
 }
 const instant = () => Promise.resolve();
+/** A synthetic, unsigned Google-shaped ID token in this tab's session (the server, mocked here, would verify it). */
+const TEST_TOKEN = `h.${btoa(JSON.stringify({ email: "leader@example.com", exp: Math.floor(Date.now() / 1000) + 3600 }))}.s`;
+const signIn = () => sessionStorage.setItem("femora.google.idtoken", TEST_TOKEN);
 
 /** Asserts that no request carried content: GET only, no body, no marker anywhere, no cookies. */
 function expectNoContentSent(calls: Call[]) {
@@ -223,11 +226,16 @@ describe("provider selection", () => {
     savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true });
     expect(activeMuseProvider(conn(true))).toBe(localProvider);              // staging checks off
     savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true, stagingChecks: true });
+    expect(activeMuseProvider(conn(true))).toBe(localProvider);              // not signed in
+    signIn();
     expect(activeMuseProvider(conn(true)).meta.id).toBe("femora-backend");
+    sessionStorage.clear();
   });
   it("re-reads consent at send time: withdrawing it after selection blocks the request", async () => {
     savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true, stagingChecks: true });
+    signIn();
     const p = activeMuseProvider(conn(true));
+    sessionStorage.clear();
     savePrivacy({ ...DEFAULT_PRIVACY, hostedModel: true, stagingChecks: false });
     expect(p.available()).toBe(false);
     await expect(p.generate({ system: "", summary: "", recent: [], grounding: [], draft: "d" })).rejects.toThrow("hosted-disabled");
@@ -308,9 +316,10 @@ describe("privacy: an online staging server cannot receive conversation content"
     await talk(activeMuseProvider(c), SYNTHETIC_CHAT);
     expect(s.calls.some((x) => x.init.method === "POST")).toBe(false);
   });
-  it("only when both server flags are true AND both opt-ins are on would the gate open (contract check, mocked server)", async () => {
-    for (const [req, inf, expectPost] of [[false, false, false], [true, false, false], [false, true, false], [true, true, true]] as const) {
-      localStorage.clear();
+  it("only when both server flags are true AND both opt-ins are on AND the person is signed in would the gate open (contract check, mocked server)", async () => {
+    for (const [req, inf, signedIn, expectPost] of [[false, false, true, false], [true, false, true, false], [false, true, true, false], [true, true, false, false], [true, true, true, true]] as const) {
+      localStorage.clear(); sessionStorage.clear();
+      if (signedIn) signIn();
       savePrivacy({ ...DEFAULT_PRIVACY, stagingChecks: true, hostedModel: true });
       const s = fakeStaging({ status: { ...LIVE_STATUS, hosted_request_permitted: req, hosted_inference_enabled: inf } });
       const c = createBackendConnection({ url: URL_, fetcher: s.fetcher, sleep: instant });
@@ -322,10 +331,10 @@ describe("privacy: an online staging server cannot receive conversation content"
   });
   it("provider errors recorded in turn metadata are codes, never message text", async () => {
     const s = fakeStaging();
-    const p = backendProvider(URL_, () => true, s.fetcher, () => true);   // simulate a future permitted state; server still answers 503
+    const p = backendProvider(URL_, () => true, s.fetcher, () => true, () => TEST_TOKEN);   // permitted and signed in; server answers 503
     const turns = await talk(p, [`What is perimenopause? ${MARK}`]);
     expect(turns[0].provider).toMatch(/^muse-local/);
-    expect(JSON.stringify(turns[0].quality)).toContain("provider-error:hosted-disabled");
+    expect(JSON.stringify(turns[0].quality)).toContain("provider-error:FREE_INFERENCE_UNAVAILABLE");
     expect(JSON.stringify(turns[0].quality)).not.toContain(MARK);
     const post = s.calls.find((x) => x.init.method === "POST")!;
     expect(post.init.credentials).toBe("omit");
