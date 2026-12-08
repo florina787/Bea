@@ -42,7 +42,7 @@ DOMAINS: dict[str, dict] = {
     "gynaecology": {"kw": [r"gyn(a)?ecolog", r"\bpap\b", r"cervical cytology"]},
     "hormone_observations": {"kw": [r"hormone", r"estradiol", r"\bFSH\b", r"progesterone", r"testosterone"]},
     "thyroid_metabolic": {"kw": [r"thyroid", r"\bTSH\b", r"glucose", r"\bA1c\b", r"metabolic", r"lipid"]},
-    "laboratory_results": {"res": ["Observation", "DiagnosticReport", "Specimen"], "kw": [r"\blabs?\b", r"laborator"]},
+    "laboratory_results": {"res": ["DiagnosticReport", "Specimen"], "kw": [r"\blabs?\b", r"laborator"]},
     "medications": {"res": ["MedicationRequest", "MedicationStatement", "MedicationDispense", "MedicationAdministration",
                             "Medication", "MedicationOrder"]},
     "allergies": {"res": ["AllergyIntolerance"]},
@@ -56,6 +56,18 @@ DOMAINS: dict[str, dict] = {
     "questionnaires": {"res": ["Questionnaire", "QuestionnaireResponse"]},
     "patient_reported": {"kw": [r"patient[- ]entered", r"patient[- ]reported", r"patient-generated"]},
     "imaging_diagnostic_reports": {"res": ["ImagingStudy", "DiagnosticReport"], "kw": [r"imaging", r"radiolog"]},
+}
+# Where data for a domain lives when no Epic API is named for it (FEMORA's mapping, from FHIR/US Core conventions).
+WHERE = {
+    "menopause_perimenopause": "No dedicated API. Look in Condition (Problems / Health Concerns / Encounter Diagnosis) for "
+                               "menopausal-status diagnoses, Observation (Obstetrics and Gynecology / Social History), and "
+                               "FSH / estradiol lab results via Observation.Search (Labs) by LOINC code.",
+    "hormone_observations": "Observation.Search (Labs) (R4) filtered by LOINC, e.g. FSH 15067-2, LH 10501-5, estradiol 2243-4, "
+                            "progesterone 2839-9, testosterone 2986-8, AMH 38476-3.",
+    "thyroid_metabolic": "Observation.Search (Labs) (R4) filtered by LOINC, e.g. TSH 3016-3, free T4 3024-7, HbA1c 4548-4, "
+                         "glucose 2345-7, lipid panel 57698-3; Condition (Problems) for diagnoses.",
+    "menstrual_health": "Observation (Social History / Obstetrics and Gynecology) and Condition; there is no cycle-tracking API.",
+    "sleep_activity": "Mostly patient-generated data outside the EHR; Epic Observation (Activities of Daily Living / Flowsheets) are clinician-facing.",
 }
 # Resources FEMORA's first release would read (patient-authorised, read-only).
 FEMORA_V1 = ["Patient", "Observation", "Condition", "MedicationRequest", "MedicationStatement", "AllergyIntolerance",
@@ -278,7 +290,7 @@ def write_reports(out: pathlib.Path, rows: list[dict], meta: dict, sandbox: dict
     for r in r4:
         by_res[r["resource"]].append(r)
     inv = [f"# Epic FHIR R4 inventory\n\n{hdr}{len(r4)} R4 specifications across {len(by_res)} resources. The sandbox column comes from the "
-           f"sandbox's own CapabilityStatement ({meta['sandbox']['software']}, FHIR {meta['sandbox']['fhirVersion']}, "
+           f"sandbox's own CapabilityStatement ({(meta['sandbox']['software'] or {}).get('name', '')} {(meta['sandbox']['software'] or {}).get('version', '')}, FHIR {meta['sandbox']['fhirVersion']}, "
            f"{meta['sandbox']['resource_types']} resource types).\n\n"]
     inv.append(md_table([[res, len(v), ", ".join(sorted({x['interaction'] for x in v})), sum(x["access_class"] == "A" for x in v),
                           ", ".join(sandbox.get(res, [])) or "not in sandbox",
@@ -309,7 +321,7 @@ def write_reports(out: pathlib.Path, rows: list[dict], meta: dict, sandbox: dict
         ra = [r for r in rs if r["access_class"] == "A" and r["fhir_version"] == "R4"]
         im.append(f"\n## {dom.replace('_', ' ').capitalize()} — {len(rs)} matching specs, {len(ra)} R4 patient-authorised\n\n")
         if not rs:
-            im.append("_No Epic API names or describes this domain. See epic_api_gaps.md._\n")
+            im.append(f"_No Epic API names or describes this domain. Where the data lives: {WHERE.get(dom, 'see epic_api_gaps.md')}_\n")
             continue
         im.append(md_table([[link(r), r["name"], r["access_class"], r["sandbox_support"], "yes" if r["resource"] in FEMORA_V1 else ""]
                             for r in rs[:60]], ["Epic ID", "Name", "Access", "Sandbox", "FEMORA v1 resource"]))
@@ -323,14 +335,18 @@ def write_reports(out: pathlib.Path, rows: list[dict], meta: dict, sandbox: dict
     no_a = [d for d in DOMAINS if d not in empty and not any(d in r["womens_health_domains"] and r["access_class"] == "A" and r["fhir_version"] == "R4" for r in rows)]
     partial = [r for r in rows if r["extraction_status"] != "complete"]
     v1_missing_sandbox = [res for res in FEMORA_V1 if res not in sandbox]
+    v1_no_r4_a = [res for res in FEMORA_V1 if not any(r["resource"] == res and r["fhir_version"] == "R4" and r["access_class"] == "A" for r in rows)]
     gp = [f"# Epic API gaps for FEMORA\n\n{hdr}",
-          "## Domains with no matching Epic API\n\n" + ("\n".join(f"- {d.replace('_', ' ')}" for d in empty) or "- none") + "\n\n",
+          "## Domains with no matching Epic API\n\n" + ("\n".join(f"- **{d.replace('_', ' ')}** — {WHERE.get(d, 'no mapping recorded')}" for d in empty) or "- none") + "\n\n",
           "## Domains with matches but no R4 patient-authorised API\n\n" + ("\n".join(f"- {d.replace('_', ' ')}" for d in no_a) or "- none") + "\n\n",
           "## Facts Epic does not document per API\n\n- SMART scope strings (all entries): granted from the client registration, "
           "returned in the token response.\n- Sandbox availability per API: only resource-level support is published (CapabilityStatement) "
           "plus the test-patient table; per-API sandbox data must be found by calling it.\n- Whether a given Epic customer has licensed "
           "or enabled an API: organisation-specific.\n\n",
           f"## FEMORA v1 resources missing from the sandbox CapabilityStatement\n\n{', '.join(v1_missing_sandbox) or 'none'}\n\n",
+          f"## FEMORA v1 resources with no R4 patient-authorised specification\n\n{', '.join(v1_no_r4_a) or 'none'} "
+          "(listed in the sandbox CapabilityStatement, but Epic's catalogue only documents older FHIR versions; a patient app "
+          "should expect it to be refused or empty).\n\n",
           f"## Incomplete or unavailable specifications ({len(partial)})\n\n"
           + md_table([[link(r), r["name"], r["extraction_status"], ", ".join(r["missing_fields"])] for r in partial],
                      ["Epic ID", "Name", "Status", "Missing"]) + "\n"]
