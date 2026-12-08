@@ -44,6 +44,23 @@ git-ignored file (`build.py --private …`) for the owner's own use only.
 | Women's-health-related entries (FEMORA keyword/resource mapping) | 316; **221 R4 patient-authorised** |
 | R4 APIs whose resource + interaction the sandbox CapabilityStatement lists | 438 of 443 resource-level R4 specs |
 
+## Public-index audit (automated)
+
+`python -m pytest femora/tools/epic-catalogue` checks the committed files, so a later rebuild cannot quietly publish
+Epic's text:
+
+* every entry has only permitted fields (identifying metadata, derived values, FEMORA's analysis) and none of
+  description, samples, remarks, errors, change log, parameter descriptions or response structures;
+* every entry's `spec_url` is exactly `https://fhir.epic.com/Specifications?api=<its own id>`;
+* **every** link in every public JSON/CSV/Markdown file is a direct link to `fhir.epic.com` (specification pages and
+  the sandbox's public endpoints); no other host appears;
+* no HTML markup, sample payloads or long prose in any string (names ≤ 200 characters; URL templates ≤ 1,000);
+* CSV and JSON agree (719 rows, same names and links);
+* no private copy or raw cache is tracked, both are git-ignored, and no sandbox login or `password = value` appears;
+* optionally (`EPIC_LIVE=1`) the live listing still has the same number of entries: **719 on 2026-12-08** (re-checked).
+
+Result on 2026-12-08: 7 passed; live check passed.
+
 **Classification caveat.** Class A means *Epic documents Patients as an audience for the API*. It does not mean every
 Epic customer has licensed or enabled it, and it is not proof the sandbox returns data for it.
 
@@ -54,7 +71,7 @@ Epic customer has licensed or enabled it, and it is not proof the sandbox return
   `…/oauth2/authorize`, token `…/oauth2/token`, PKCE `S256`, capabilities include launch-standalone, client-public,
   context-standalone-patient, permission-patient, permission-v1/v2, sso-openid-connect.
 * Unauthenticated FHIR read (`Patient/erXuFYUfucBZaryVksYEcMg3`) → **401** (expected: every clinical read needs an OAuth token).
-* Synthetic MyChart users published by Epic: fhircamila, fhirderrick, fhirdesiree (password `epicepic1`).
+* Epic publishes synthetic MyChart test patients for the sandbox (fhir.epic.com → Documentation → Test Patients); their logins are deliberately not copied here.
 * **Read-only API validation with synthetic patients was not possible**: Epic's sandbox requires a registered client
   ID even for test patients. FEMORA's connector was verified against the live discovery endpoint; an authorize request
   with a placeholder client returns Epic's OAuth2 error. See the registration checklist in `EPIC_SANDBOX_INTEGRATION.md`.
