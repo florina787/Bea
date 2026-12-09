@@ -2,7 +2,8 @@ name: FEMORA inference (GCP)
 
 # Phase C: the private femora-llm service (Ollama CPU + qwen3-vl:2b-instruct) and the budget kill switch.
 #  - Pull requests: script checks and the model lock format. No Google Cloud access.
-#  - Manual only (workflow_dispatch) for anything in Google Cloud, in the protected gcp-staging environment, which
+#  - Manual only (workflow_dispatch) for anything in Google Cloud. Run it from the branch that holds femora/inference/
+#    ("Use workflow from: feature/femora-remote-inference" until that branch merges), in the protected gcp-staging environment, which
 #    needs the owner's approval. Nothing runs until Terraform (enable_inference = true) has been approved and applied.
 #      build      build and verify the image locally on the runner, report its size and a CPU smoke test. No push.
 #      deploy     build and verify on the runner, push, deploy femora-llm-staging and femora-killswitch.
@@ -42,8 +43,11 @@ jobs:
     defaults: { run: { working-directory: femora/inference } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: sh -n entrypoint.sh && sh -n verify-model.sh
-      - run: |
+      # Skipped where femora/inference/ doesn't exist yet (main, before the Phase C branch merges).
+      - if: hashFiles('femora/inference/models.lock') != ''
+        run: sh -n entrypoint.sh && sh -n verify-model.sh
+      - if: hashFiles('femora/inference/models.lock') != ''
+        run: |
           grep -qE '^MODEL=qwen3-vl:2b-instruct$' models.lock
           test "$(grep -cE '^BLOB sha256:[0-9a-f]{64} [0-9]+$' models.lock)" -ge 3 || { echo "models.lock must pin every blob"; exit 1; }
           ! grep -RInE 'HF_TOKEN|API_KEY|PRIVATE KEY' . || { echo "No credentials belong in the image"; exit 1; }
