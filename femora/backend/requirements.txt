@@ -1,5 +1,6 @@
-# Runtime dependencies (pinned). No model runtime: Qwen3 runs in the browser (WebGPU), not on Cloud Run.
+# Runtime dependencies (pinned). No model runtime: Qwen3 runs in the browser (WebGPU), not on Cloud Run. httpx: Epic SMART on FHIR client.
 fastapi==0.165.2
 uvicorn==0.56.0
 google-auth==2.63.3
 requests==2.34.2
+httpx==0.29.0

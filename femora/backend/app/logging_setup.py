@@ -6,7 +6,7 @@ import json
 import logging
 import sys
 
-_SAFE_FIELDS = ("request_id", "method", "route", "status", "latency_ms", "event", "environment", "version", "client_bucket")
+_SAFE_FIELDS = ("request_id", "method", "route", "status", "latency_ms", "event", "environment", "version", "client_bucket", "outcome")
 
 
 class JsonFormatter(logging.Formatter):

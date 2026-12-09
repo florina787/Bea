@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const dist = new URL("../dist/", import.meta.url).pathname;
+const dist = (process.env.FEMORA_DIST ?? new URL("../dist/", import.meta.url).pathname);
 const SITE = (process.env.FEMORA_SITE_URL ?? "https://florina787.github.io/Bea/").replace(/\/?$/, "/");
 const PAGES = [
   ["", "FEMORA Muse · Every woman's journey deserves to be understood", "Meet Muse, your personal AI wellness companion. Understand your menopause journey, discover meaningful connections, and feel supported through every change."],
@@ -19,7 +19,12 @@ const PAGES = [
 ];
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 // Content Security Policy (production only; the dev server needs inline scripts).
-const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; child-src blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' mailto:" />`;
+// The public GitHub Pages build sets neither VITE_MUSE_BACKEND_URL nor VITE_GOOGLE_CLIENT_ID, so its policy is the
+// base one. A build that sets them (reviewed staging builds) additionally allows exactly that backend origin and
+// Google Identity Services (https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy).
+const backendOrigin = (() => { try { return process.env.VITE_MUSE_BACKEND_URL ? new URL(process.env.VITE_MUSE_BACKEND_URL).origin : ""; } catch { return ""; } })();
+const gis = process.env.VITE_GOOGLE_CLIENT_ID ? " https://accounts.google.com/gsi/" : "";
+const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'${gis ? " https://accounts.google.com/gsi/client" : ""}; style-src 'self' 'unsafe-inline'${gis ? " https://accounts.google.com/gsi/style" : ""}; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org http://localhost:* http://127.0.0.1:*${backendOrigin ? " " + backendOrigin : ""}${gis}${gis ? "; frame-src" + gis : ""}; worker-src 'self' blob:; child-src blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' mailto:" />`;
 const base = readFileSync(join(dist, "index.html"), "utf8").replace("<meta charset=\"UTF-8\" />", "<meta charset=\"UTF-8\" />\n    " + CSP);
 const meta = (html, path, title, desc) => {
   const url = SITE + (path ? path + "/" : "");
