@@ -40,7 +40,10 @@ COPY --chmod=0755 entrypoint.sh /entrypoint.sh
 USER 10001
 # KEEP_ALIVE=-1: the model stays loaded for the life of the instance (Cloud Run scales the instance to zero).
 # NUM_PARALLEL / MAX_QUEUE bound work per instance; the backend also allows one active reply per person.
-ENV OLLAMA_MODELS=/models OLLAMA_HOST=127.0.0.1:11434 OLLAMA_KEEP_ALIVE=-1 OLLAMA_NUM_PARALLEL=2 OLLAMA_MAX_QUEUE=8 \
+# OLLAMA_HOST=0.0.0.0: Ollama refuses (403) any Host header but localhost when it listens on loopback only, and
+# socat passes Cloud Run's Host (…run.app) through. Port 11434 is still unreachable from outside: Cloud Run routes
+# only to $PORT, which opens after the model has loaded.
+ENV OLLAMA_MODELS=/models OLLAMA_HOST=0.0.0.0:11434 OLLAMA_KEEP_ALIVE=-1 OLLAMA_NUM_PARALLEL=2 OLLAMA_MAX_QUEUE=8 \
     OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_CONTEXT_LENGTH=4096 OLLAMA_NOPRUNE=1 OLLAMA_NO_CLOUD=1 HOME=/tmp \
     FEMORA_MODEL=qwen3-vl:2b-instruct PORT=8080
 EXPOSE 8080

@@ -70,7 +70,10 @@ jobs:
           docker run -d --name llm -p 8080:8080 -e PORT=8080 femora-llm:ci
           for i in $(seq 120); do curl -sf localhost:8080/api/version >/dev/null && break; sleep 2; done
           curl -sf localhost:8080/api/version
-          curl -sf localhost:8080/api/chat -d '{"model":"qwen3-vl:2b-instruct","stream":false,"messages":[{"role":"user","content":"Say hello in five words."}],"options":{"num_predict":16}}' | jq -e '.message.content | length > 0'
+          # Cloud Run forwards its own Host header; Ollama must accept it (a loopback-only Ollama answers 403).
+          H='Host: femora-llm-staging-000000000000.northamerica-northeast1.run.app'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$H" localhost:8080/api/version)" = 200 || { echo "::error::Ollama refuses the Cloud Run Host header"; exit 1; }
+          curl -sf -H "$H" localhost:8080/api/chat -d '{"model":"qwen3-vl:2b-instruct","stream":false,"messages":[{"role":"user","content":"Say hello in five words."}],"options":{"num_predict":16}}' | jq -e '.message.content | length > 0'
           docker logs llm 2>&1 | tail -5
           docker rm -f llm
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# femora-llm: Ollama on 127.0.0.1:11434, model loaded into memory, THEN the Cloud Run port opens.
+# femora-llm: Ollama on :11434 (internal only), model loaded into memory, THEN the Cloud Run port ($PORT) opens.
 # Cloud Run's TCP startup probe therefore passes only when the model is ready (readiness = model loaded).
 # Logs are JSON lines with timings only; Ollama's own access log has method, path, status and duration, never content.
 set -eu
