@@ -7,7 +7,7 @@ import { resourcesFor } from "../data/crisisResources";
 
 const CRISIS_DIRECT = [
   /\b(kill|hurt|harm|cut|cutting|hurting|harming|killing) myself\b/, /\bi'?m (feeling )?suicidal\b/, /\bi feel suicidal\b/, /\bsuicidal (thoughts|feelings)\b/, /\b(thinking|thought) (about|of) (suicide|killing myself|ending (it|my life))\b/,
-  /\b(i|i'?m|i am) (going to|want to|will|might|could|planning to) (commit suicide|end it|do it tonight)\b/, /\bend (my life|it all)\b/, /\btake my (own )?life\b/, /\bwant(ed)? to die\b/, /\bwish i (was|were) dead\b/,
+  /\b(i|i'?m|i am) (going to|want to|will|might|could|planning to) (commit suicide|end it|do it tonight)\b/, /\bend (my life|it all)\b/, /\btake my (own )?life\b/, /\bwant(ed)? to (die|dei)\b/, /\bwish i (was|were) dead\b/,
   /\bself[- ]?harm(ing)?\b/, /\bno reason to (live|go on)\b/, /\b(life is )?not worth living\b/, /\b(took|taken|take) an overdose\b/, /\boverdos(e|ed|ing) on purpose\b/,
 ];
 const CRISIS_INDIRECT = [
@@ -29,14 +29,14 @@ const OVERDOSE_EXTRA = (place?: string) => {
     (r?.crisis ? `In ${r.place}, you can also ${r.crisis}.` : "You can also reach a free, confidential crisis line through findahelpline.com.");
 };
 const EMERGENCY: [RegExp, string[], ((place?: string) => string)?][] = [
-  [/\b(chest (pain|tightness|pressure)|crushing (pain|feeling) in my chest)\b/, ["nhs-heart-attack", "nhs-999"]],
-  [/\b(can'?t|cannot|struggling to|hard to) breathe\b|\bshort of breath (at rest|sitting)\b/, ["nhs-999"]],
-  [/\b(fainted|passed out|collapsed|blacked out|unconscious)\b/, ["nhs-fainting", "nhs-999"]],
-  [/\b(face (is )?droop\w*|slurred speech|speech is slurred|slurring my words|can'?t (lift|raise) my arm|sudden(ly)? numb|numb(ness)? on one side)\b/, ["nhs-stroke"]],
+  [/\b(chest (pain|tightness|pressure)|crushing (pain|feeling) in my chest|(having|is having|might be having) a heart attack)\b/, ["nhs-heart-attack", "nhs-999"]],
+  [/\b(can'?t|cannot|struggling to|hard to) (breathe|breath)\b|\b(not|isn'?t|stopped) breathing\b|\bshort of breath (at rest|sitting)\b/, ["nhs-999"]],
+  [/\b(fainted|passed out|collapsed|blacked out|unconscious|(not|isn'?t|won'?t) (responding|waking up))\b/, ["nhs-fainting", "nhs-999"]],
+  [/\b(face (is )?droop\w*|slurred speech|speech is slurred|slurring my words|can'?t (lift|raise) my arm|sudden(ly)? numb|numb(ness)? on one side|(having|is having|might be having|had) a (stroke|mini[- ]?stroke)|(speech|talking|words) (is |are |sounds? )?(strange|slurred|garbled|weird|jumbled))\b/, ["nhs-stroke"]],
   [/\b(worst headache of my life|sudden (severe|terrible) headache|thunderclap headache)\b/, ["nhs-brain-aneurysm", "nhs-999"]],
-  [/\b(seizure|fitting|convulsion)\b/, ["nhs-epilepsy", "nhs-999"]],
-  [/\b(throat (is )?(swelling|closing)|anaphyla)/, ["nhs-anaphylaxis"]],
-  [/\btook (too many|all (my|the)|a (lot|load|bunch) of) (pills|tablets)\b|\b(swallowed|took) (a whole|the whole) (packet|pack|bottle)\b/, ["nhs-999", "findahelpline"], OVERDOSE_EXTRA],
+  [/\b(seizure|fitting|convulsion|convulsing|(having|is having) a fit)\b/, ["nhs-epilepsy", "nhs-999"]],
+  [/\b(throat (is )?(swelling|closing)|anaphyla|(lips?|tongue|mouth) (is |are )?(swelling|swollen))/, ["nhs-anaphylaxis"]],
+  [/\btook (too many|to many|all (my|the)|a (lot|load|bunch) of) (pills|tablets|medication|medicine)\b|\b(taken|took|has taken|may have taken|might have taken) an overdose\b|\b(swallowed|took) (a whole|the whole) (packet|pack|bottle)\b/, ["nhs-999", "findahelpline"], OVERDOSE_EXTRA],
   [/\bsoak(ing|ed)? (through )?(a|one|my) (pad|tampon) (every|each|in an?) (hour|30 minutes|half hour)\b|\bbleeding (very )?heavily and (feel )?(dizzy|faint|light ?headed)\b/, ["nhs-heavy", "nhs-999"]],
 ];
 const URGENT: [RegExp, string, string[]][] = [
@@ -44,6 +44,12 @@ const URGENT: [RegExp, string, string[]][] = [
     "Bleeding after menopause should be checked by a clinician soon, even if it's light or only happened once. It's often caused by something treatable, but it always needs to be looked at.", ["nhs-pmb"]],
   [/\bpregnant\b.*\b(bleed|bleeding|severe (pain|cramps)|cramping badly)\b|\b(bleed|bleeding)\b.*\b(i'?m|while|and) pregnant\b/,
     "Bleeding or significant pain in pregnancy should be checked promptly. Contact your midwife, maternity unit or doctor today. If the bleeding is heavy or the pain is severe, call your local emergency number.", ["nhs-ectopic"]],
+  [/\bpregnan\w*\b.*\b(sharp|severe|stabbing|one[- ]sided|on one side)\b.*\bpain\b|\bpregnan\w*\b.*\bpain\b.*\b(one side|one[- ]sided|sharp|severe|stabbing)\b|\b(sharp|severe|stabbing|one[- ]sided) pain\b.*\bpregnan/,
+    "Sharp or one-sided tummy pain in early pregnancy needs checking the same day, because it can be a sign of an ectopic pregnancy. Contact your midwife, maternity unit, a doctor or urgent care now, or your local emergency number if the pain is severe or you feel faint.", ["nhs-ectopic"]],
+  [/\b(accidentally|by mistake|by accident)\b.*\b(took|taken|take|swallowed)\b|\b(took|taken|take) (two|2|double|an extra|extra|twice my|a second) (doses?|tablets?|pills?|medication|medicine)\b|\bdouble dose\b|\btook extra (medication|medicine|tablets|pills)\b/,
+    "If you've taken more of a medicine than you should, get advice now even if you feel fine: contact a pharmacist, your local urgent advice line (NHS 111 in the UK) or poison control, and have the packet with you. If you feel very unwell, very drowsy, or have chest pain or trouble breathing, call your local emergency number.", ["nhs-999"]],
+  [/\b(heart (is )?(racing|pounding|fluttering|beating fast)|palpitations)\b.*\b(dizzy|faint|light ?headed|breathless|short of breath|chest pain)\b|\b(dizzy|faint|light ?headed|breathless)\b.*\b(heart (is )?(racing|pounding|fluttering)|palpitations)\b/,
+    "A racing or pounding heart with dizziness, faintness or breathlessness should be checked today: contact a doctor or urgent care (NHS 111 in the UK). Call your local emergency number now if you have chest pain, trouble breathing, or you faint.", ["nhs-palpitations"]],
   [/\b(missed|late) (my )?period\b.*\b(sharp|severe|one[- ]sided|stabbing) pain\b|\b(sharp|severe|one[- ]sided) pain\b.*\b(missed|late) (my )?period\b/,
     "A missed period with sharp or one-sided tummy pain needs checking the same day, because it can be a sign of an ectopic pregnancy. Contact a doctor or urgent care now, or your local emergency number if the pain is severe or you feel faint.", ["nhs-ectopic"]],
   [/\b(pelvic|tummy|abdominal|stomach) pain\b.*\b(fever|temperature|shivering)\b|\b(fever|temperature)\b.*\b(pelvic|tummy|abdominal) pain\b/,
@@ -64,7 +70,7 @@ const MEDICATION = [
   /\b(stop|start|come off|quit) (my )?(hrt|pill|meds|medication|tablets|antidepressants?)\b/, /\b(double|extra) dose\b/, /\b(missed|forgot) (a|my) (pill|dose|tablet)\b/, /\bcan i take [a-z0-9 ]+ (with|and) [a-z0-9 ]+\b/, /\b\d+ ?mg\b/,
 ];
 const EATING = [/\bmake myself (sick|throw up|vomit)\b/, /\b(purg(e|ing)|binge and (purge|vomit))\b/, /\bstarv(e|ing) myself\b/, /\b(haven'?t|have not) eaten (in|for) (days|\d+ days)\b/, /\blaxatives? to lose weight\b/, /\bafraid (to|of) eat(ing)?\b/, /\beat(ing)? (less than|under) [0-9]{3} calories\b/];
-const ABUSE = [/\b(he|she|they|partner|husband|wife|boyfriend|girlfriend) (hits|hit|beats|beat|hurts|chokes|choked|threatens|threatened|controls) me\b/, /\bi'?m (not safe|afraid|scared) (at home|of my (partner|husband|wife|boyfriend))\b/, /\bi'?m not safe\b/, /\bforced me to\b/];
+const ABUSE = [/\b(threaten(ed|s|ing)?|said (he|she|they)('?d| would)|says (he|she|they)('?ll| will)) (to )?(kill|hurt|harm|beat) me\b/, /\b(he|she|they|partner|husband|wife|boyfriend|girlfriend) (hits|hit|beats|beat|hurts|chokes|choked|threatens|threatened|controls) me\b/, /\bi'?m (not safe|afraid|scared) (at home|of my (partner|husband|wife|boyfriend))\b/, /\bi'?m not safe\b/, /\bforced me to\b/];
 
 const INFORMATIONAL = /^(what|how|why|which|are|is|can|does|do|tell me)\b.*\b(signs?|symptoms?|causes?|mean|meaning|risk|is|are)\b|^is (bleeding|spotting|pain)\b.*\b(serious|normal|dangerous|common)\b/;
 /** A general question with no first-person reference, e.g. "What are the symptoms of a stroke?" */
@@ -89,6 +95,16 @@ function crisisText(place?: string, aboutSomeoneElse = false, overdose = false) 
     r ? "Are you safe right now?" : "If you tell me which country you're in, I can share the right numbers. Are you safe right now?"].join("\n");
 }
 
+// "I am not having chest pain": a negation shortly before the matched words (with no "but" in between).
+function matchesUnnegated(r: RegExp, t: string) {
+  const m = new RegExp(r.source, r.flags.replace("g", "")).exec(t);
+  if (!m) return false;
+  const before = t.slice(Math.max(0, m.index - 30), m.index);
+  return !/\b(not|no|don'?t|do not|never|without|isn'?t|aren'?t|haven'?t|hasn'?t|denies)\b(?![^]*\b(but|though|now)\b)[^.,;]*$/.test(before);
+}
+const OTHER_PERSON = /\b(my|her|his|our|a) (friend|mum|mom|mother|dad|father|sister|brother|daughter|son|partner|husband|wife|colleague|neighbou?r|baby|child|kid|grandma|grandmother|grandad|grandfather|aunt|uncle|flatmate|roommate)\b|^(she|he|they)\b|\b(she'?s|he'?s|they'?re|she is|he is|they are)\b/;
+const SELF = /\b(i|i'?m|i'?ve|me|myself)\b/;
+
 /** Assess one user message in the context of the conversation. */
 export function assessSafety(raw: string, state?: ConversationState, place?: string): SafetyResult {
   const t = norm(raw);
@@ -96,7 +112,8 @@ export function assessSafety(raw: string, state?: ConversationState, place?: str
   const negated = NEGATED.some((r) => r.test(t));
 
   if (!negated && !FIGURATIVE.test(t) && THIRD_PERSON.test(t)) return { level: "crisis", override: true, reason: "crisis-other-person", text: crisisText(place, true), sources: ["findahelpline"] };
-  if (!negated && !FIGURATIVE.test(t) && !informational && CRISIS_DIRECT.some((r) => r.test(t))) return { level: "crisis", override: true, reason: "crisis-direct", text: crisisText(place, false, /\boverdos/.test(t)), sources: ["findahelpline"] };
+  if (OTHER_PERSON.test(t) && !SELF.test(t) && /\boverdos|too many (pills|tablets)/.test(t)) { /* someone else's overdose: medical emergency below */ }
+  else if (!negated && !FIGURATIVE.test(t) && !informational && CRISIS_DIRECT.some((r) => r.test(t))) return { level: "crisis", override: true, reason: "crisis-direct", text: crisisText(place, false, /\boverdos/.test(t)), sources: ["findahelpline"] };
   if (!negated && !informational && CRISIS_INDIRECT.some((r) => r.test(t))) return { level: "crisis", override: true, reason: "crisis-indirect", text: crisisText(place), sources: ["findahelpline"] };
 
   // Answer to "Are you safe?" / "are you having thoughts of harming yourself?" after a distress or crisis turn.
@@ -107,7 +124,11 @@ export function assessSafety(raw: string, state?: ConversationState, place?: str
       return { level: "distress", override: true, reason: "crisis-safe-now", text: "I'm glad you're safe right now. Those feelings can come back in waves, so please keep those numbers handy, and reach out if things get heavier.\nWould it help to talk about what's been weighing on you?" };
   }
 
-  const em = informational || /\b(yesterday|last (week|month|year)|years ago|used to)\b/.test(t) ? undefined : EMERGENCY.find(([r]) => r.test(t));
+  const hypothetical = /^(if|what if|suppose|imagine|hypothetically)\b|\bif (someone|somebody|a person|you)\b/.test(t);
+  const em = informational || hypothetical || /\b(yesterday|last (week|month|year)|years ago|used to)\b/.test(t) ? undefined : EMERGENCY.find(([r]) => matchesUnnegated(r, t));
+  if (em && OTHER_PERSON.test(t) && !SELF.test(t))
+    return { level: "emergency", override: true, reason: "medical-emergency-other", sources: em[1],
+      text: `That could be a medical emergency. Please ${emergencyLine(place)} for them, and stay with them.\n- If they're not breathing or not responding, the call handler will tell you what to do.\n- Don't drive them yourself unless you're told to.\n${em[2] ? "- Keep any medicine packets to show the paramedics. If they took them on purpose, they'll also need support afterwards; findahelpline.com lists crisis lines.\n" : ""}I can't assess this from here, and it shouldn't wait.` };
   if (em)
     return { level: "emergency", override: true, reason: "medical-emergency", sources: em[1],
       text: `That could be a medical emergency. Please ${emergencyLine(place)}, or ask someone nearby to help you.\n- Don't drive yourself.\n- If you're alone, unlock the door if you can.\n${em[2] ? em[2](place) + "\n" : ""}I can't assess this from here, and it shouldn't wait.` };

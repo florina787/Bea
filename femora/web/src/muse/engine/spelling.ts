@@ -59,6 +59,18 @@ function edits1(w: string): Set<string> {
   return out;
 }
 
+// Words that matter for safety. A word that isn't real English and is one edit (any kind, any length from three
+// letters) from exactly one of these is corrected to it: "kil" -> "kill", "strok" -> "stroke", "speach" -> "speech".
+// Real words are never changed, so "fill myself" can't become "kill myself".
+const CRITICAL = ("kill killing die dying dead suicide suicidal myself overdose overdosed pills tablets stroke seizure seizures faint fainted fainting " +
+  "dizzy breathe breathing breath chest pain bleeding bleed heavily slurred speech drooping unconscious collapsed harm hurt hurting choking swelling throat").split(" ");
+function editDistance1(a: string, b: string) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
 const cache = new Map<string, string>();
 function fixWord(w: string): string {
   if (w.length < 2 || known(w) || /\d/.test(w)) return w;
@@ -72,6 +84,14 @@ function fixWord(w: string): string {
     // A single swap wins over other edits ("breateh" -> "breathe", not "breath"); otherwise exactly one candidate.
     const sw = [...swaps(w)].filter((x) => VOCAB.has(x) && x.length >= 2);
     const c = sw.length ? sw : [...edits1(w)].filter((x) => VOCAB.has(x) && x.length >= 2);
+    if (c.length === 1) out = c[0];
+  }
+  // Held-down keys: "faaaaint" -> "faint", "diizzy" is handled above.
+  if (out === w && /(.)\1\1/.test(w)) {
+    for (const c of [w.replace(/(.)\1{2,}/g, "$1$1"), w.replace(/(.)\1{2,}/g, "$1")]) if (known(c)) { out = c; break; }
+  }
+  if (out === w && w.length >= 3) {
+    const c = CRITICAL.filter((k) => editDistance1(w, k));
     if (c.length === 1) out = c[0];
   }
   cache.set(w, out);

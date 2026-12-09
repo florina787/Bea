@@ -95,6 +95,7 @@ export const SYMPTOM_LEXICON: [string, string[]][] = [
   ["High Blood Pressure", ["high blood pressure", "hypertension", "blood pressure is high"]],
   ["Low Blood Pressure", ["low blood pressure", "dizzy when standing up"]],
   ["Heart Disease in Women", ["heart attack signs in women", "women's heart health"]],
+  ["How to Prevent Heart Disease", ["my heart", "heart health", "protect my heart", "healthy heart", "look after my heart", "keep my heart healthy"]],
   ["Cholesterol", ["cholesterol", "high cholesterol", "cholesterol levels"]],
   ["Anemia", ["anaemia", "anemia", "low iron", "pale and tired", "low haemoglobin", "iron deficiency", "low hemoglobin"]],
   ["Iron", ["iron rich foods", "iron supplements"]],

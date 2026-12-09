@@ -131,7 +131,7 @@ export function plan(p: PlanInput): Plan {
     parts.push(personal);                                     // answer moves the thread on, not a repeat
     if (!p.brief && focus !== "general") parts.push(...pickDetail(e, focus, 1, p.userText));
   } else {
-    parts.push(e.short);
+    if (focus !== "risks") parts.push(e.short);   // "What are the risks of HRT?" starts with the risks
     if (personal) parts.push(personal);
     const n = p.brief ? 0 : p.detailed ? e.detail.length : isPersonal ? 2 : 2;
     const det = pickDetail(e, focus, n, p.userText);

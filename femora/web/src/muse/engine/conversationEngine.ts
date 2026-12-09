@@ -153,8 +153,9 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
     return general(g ?? CLARIFY_FALLBACK);
   }
   // 4c. "Menopause and heart disease": the specific topic, with the menopause context, beats a definition.
-  if (e && GENERIC.has(e.id) && !hits.some((h) => !GENERIC.has(h.entry.id)) && ["education", "general-question", "menopause", "personal-health", "symptom-explanation"].includes(intent)) {
-    const g = await specificWithMenopause(input.text, state, state.facts, x.detailed, brief0, groundingText([e]));
+  if (e && GENERIC.has(e.id) && !hits.some((h) => !GENERIC.has(h.entry.id)) && ["education", "general-question", "menopause", "personal-health", "symptom-explanation", "follow-up"].includes(intent)) {
+    const aboutWhat = intent === "follow-up" && /^(what|how) about\b/.test(norm(input.text));   // "what about my heart?"
+    const g = intent === "follow-up" && !aboutWhat ? null : await specificWithMenopause(input.text, state, state.facts, x.detailed, brief0, groundingText([e]), aboutWhat);
     if (g) return general(g);
   }
   state.libTopic = undefined;

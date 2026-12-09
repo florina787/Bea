@@ -19,12 +19,13 @@ interface TopicsFile { source: string; sourceUrl: string; generated: string; cou
 export interface TopicMatch { topic: HealthTopic; p: number; score: number;
   /** A title, synonym or symptom-phrase feature matched (not only summary words). */ strong: boolean;
   /** Share of the message's content words that this topic knows. */ coverage: number;
-  /** Share of the message's content words the library has never seen ("elephant"). */ unknown: number }
+  /** Share of the message's content words the library has never seen ("elephant"). */ unknown: number;
+  /** A word from the topic's own title or the hand-written symptom phrases matched (not only a MedlinePlus synonym). */ titleLex: boolean }
 export interface HealthLibrary { topics: HealthTopic[]; generated: string; byId: Map<string, HealthTopic>; byTitle: Map<string, HealthTopic>; classify: (text: string, n?: number) => TopicMatch[]; trainingExamples: number }
 
 // ---------- features ----------
 const STOP = new Set(("a an the and or but of to in on at for with from by is are was were be been being am do does did have has had " +
-  "i i'm im i've ive me my mine myself you your it its it's this that these those there here what whats what's which who how why when " +
+  "having has i i'm im i've ive me my mine myself you your it its it's this that these those there here what whats what's which who how why when " +
   "can could would should will shall may might must just really very so too also than then not no yes if about into over under up down out " +
   "get got getting feel feeling felt keep keeps lot lots much many some any all every since been bit kind sort thing things " +
   "please tell know want need think worried wondering anyone something someone " +
@@ -58,10 +59,12 @@ function train(topics: HealthTopic[]) {
   const totals = new Float64Array(topics.length);
   let examples = 0;
   const strong = new Map<string, Set<number>>();
+  const titleLex = new Map<string, Set<number>>();
   const add = (c: number, text: string, w: number) => {
     examples++;
     for (const f of features(text)) {
       let m = counts.get(f); if (!m) counts.set(f, (m = new Map())); m.set(c, (m.get(c) ?? 0) + w); totals[c] += w;
+      if (w >= 4 && !WEAK.has(f)) { let tl = titleLex.get(f); if (!tl) titleLex.set(f, (tl = new Set())); tl.add(c); }
       if (w >= 3 && !WEAK.has(f)) { let st = strong.get(f); if (!st) strong.set(f, (st = new Set())); st.add(c); }
     }
   };
@@ -97,7 +100,8 @@ function train(topics: HealthTopic[]) {
       return top.slice(0, n).map((c) => ({ topic: topics[c], score: score[c], p: Math.exp(score[c] - max) / z,
         strong: fs.some((f) => strong.get(f)?.has(c)),
         coverage: unigrams.length ? unigrams.filter((f) => counts.get(f)?.has(c)).length / unigrams.length : 0,
-        unknown: unigrams.length ? unigrams.filter((f) => !counts.has(f)).length / unigrams.length : 0 }));
+        unknown: unigrams.length ? unigrams.filter((f) => !counts.has(f)).length / unigrams.length : 0,
+        titleLex: fs.some((f) => titleLex.get(f)?.has(c)) }));
     },
   };
 }

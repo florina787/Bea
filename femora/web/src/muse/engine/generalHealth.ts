@@ -74,20 +74,20 @@ const MENO_WORDS = /\b(the )?(menopaus\w*|perimenopaus\w*|post-?menopaus\w*|peri
 const MENO_TOPICS = new Set(["Menopause", "Hormone Therapy for Menopause", "Primary Ovarian Insufficiency"]);
 /** "Does menopause cause joint pain?", "menopause and heart disease": answer about the specific topic, with the
  *  menopause context, instead of a definition of menopause. Null unless the rest of the message names a topic clearly. */
-export async function specificWithMenopause(text: string, s: ConversationState, facts: Partial<Record<SlotKey, Fact>>, detailed: boolean, brief: boolean, reviewedText = ""): Promise<GeneralReply | null> {
+export async function specificWithMenopause(text: string, s: ConversationState, facts: Partial<Record<SlotKey, Fact>>, detailed: boolean, brief: boolean, reviewedText = "", inMenopauseTalk = false): Promise<GeneralReply | null> {
   const t = norm(text);
-  if (!new RegExp(MENO_WORDS.source).test(t)) return null;
+  if (!inMenopauseTalk && !new RegExp(MENO_WORDS.source).test(t)) return null;
   const rest = t.replace(MENO_WORDS, " ").replace(/\s+/g, " ").trim();
   // Only when something specific is left ("what is perimenopause" has nothing), and the reviewed answer doesn't
   // already cover it ("contraception in perimenopause"). Checked before loading the library, which is large.
-  const content = rest.split(" ").filter((w) => w.length >= 4 && !/^(what|does|tell|about|with|during|cause[sd]?|causing|have|having|start|starting|still|need|when|will|much|many|signs?|symptoms?|normal|this|that|your|mean|means|going|through|related|link(ed)?|affect(s|ed)?|happen\w*)$/.test(w));
+  const content = rest.split(" ").filter((w) => w.length >= 4 && !/^(what|does|tell|about|with|during|more|some|from|into|been|they|them|their|there|then|than|also|just|really|very|mine|yours|over|under|after|before|again|anything|something|explain|simply|please|could|would|should|might|maybe|okay|thanks|cause[sd]?|causing|have|having|start|starting|still|need|when|will|much|many|signs?|symptoms?|normal|this|that|your|mean|means|going|through|related|link(ed)?|affect(s|ed)?|happen\w*)$/.test(w));
   if (!content.length) return null;
   const known = norm(reviewedText);
   if (content.some((w) => known.includes(w.slice(0, 6)))) return null;
   const lib = await loadHealthLibrary();
   const [best] = lib.classify(rest, 3).filter((x) => x.strong);
   if (!best || best.p < 0.6 || best.coverage < 0.5 || best.score < 4 || MENO_TOPICS.has(best.topic.t)) return null;
-  const g = await generalHealthReply(text, s, facts, detailed, brief, rest);
+  const g = await generalHealthReply(inMenopauseTalk ? `${text} (menopause)` : text, s, facts, detailed, brief, rest);
   return g?.kind === "topic" ? g : null;
 }
 
@@ -113,20 +113,24 @@ export async function generalHealthReply(text: string, s: ConversationState, fac
   if (!m.length || m[0].score < 4) return null;
   const [best] = m;
   // Mostly words no health topic uses ("blue elephant mountain"): offer the nearest topics, don't assert one.
-  if (best.p < 0.45 || (best.coverage < 0.5 && best.unknown >= 0.5)) {
+  // Or matched only through a MedlinePlus synonym on a thin message ("car" -> "Car safety", "blue" -> "Baby Blues").
+  const thin = !best.titleLex && (best.coverage < 0.5 || t.split(" ").filter((w) => w.length > 2).length <= 1);
+  if (best.p < 0.45 || (best.coverage < 0.5 && best.unknown > 0.3) || thin) {
     return { kind: "clarify", confidence: "low", sources: [], suggestions: m.map((x) => `Tell me about ${x.topic.t.toLowerCase()}`),
       text: `I want to be sure I give you the right information. It might be about ${m.map((x) => x.topic.t.toLowerCase()).join(", or ")}.\nWhich of these is closest, or can you tell me a little more?` };
   }
   const topic = best.topic;
   // Sympathy only when she describes something she's going through, not for requests ("a schedule for my vitamins").
-  const personal = FIRST_PERSON_SYMPTOM.test(t) && SUFFERING.test(t) && !/^(what|how|why|when|where|which|can|could|is|are|do|does|should|will|would|tell me|explain|define|make|create|write|give|plan|help me)\b/.test(t) && !t.endsWith("?");
+  const personal = FIRST_PERSON_SYMPTOM.test(t) && SUFFERING.test(t) && !/\b(not|don'?t|no longer|never)\b/.test(t) && !/^(what|how|why|when|where|which|can|could|is|are|do|does|should|will|would|tell me|explain|define|make|create|write|give|plan|help me)\b/.test(t) && !t.endsWith("?");
   const opener = personal ? ["I'm sorry you're dealing with that.", "Thanks for telling me. That sounds uncomfortable.", "That sounds difficult to live with."][(hash(text) + s.turn) % 3] + " " : "";
   const body = detailed && topic.m ? `${topic.s}\n\n${topic.m}` : topic.s;
   const mid = midlifeLine(topic, facts, s, t);
+  // Suicide and self-harm information always comes with a way to reach a person.
+  const crisisLine = /suicide|self-harm|self harm/i.test(topic.t) ? "If you're thinking about suicide or harming yourself, please reach out now: findahelpline.com lists free, confidential crisis lines in your country, or call your local emergency number if you're in immediate danger." : "";
   const unsure = best.p < 0.75 ? " If you meant something else, tell me a little more and I'll look again." : "";
-  const parts = [`${opener}Here's general information about **${topic.t.toLowerCase()}** from MedlinePlus, the U.S. National Library of Medicine's health site:`, body, mid,
+  const parts = [`${opener}Here's general information about **${topic.t.toLowerCase()}** from MedlinePlus, the U.S. National Library of Medicine's health site:`, body, mid, crisisLine,
     brief ? "" : `This is general information, not a diagnosis. If it's new, severe, getting worse or worrying you, please talk to a clinician.${unsure}`].filter(Boolean);
-  return { kind: "topic", topic, confidence: best.p >= 0.75 ? "high" : "medium", sources: [MEDLINEPLUS_PREFIX + topic.id, ...(mid ? ["nhs-menopause"] : [])], text: parts.join("\n\n"),
+  return { kind: "topic", topic, confidence: best.p >= 0.75 ? "high" : "medium", sources: [MEDLINEPLUS_PREFIX + topic.id, ...(mid ? ["nhs-menopause"] : []), ...(crisisLine ? ["findahelpline"] : [])], text: parts.join("\n\n"),
     suggestions: [`Tell me more about ${topic.t.toLowerCase()}`, ...relatedTitles(topic, lib.byId).slice(0, 2).map((r) => `Tell me about ${r.toLowerCase()}`)] };
 }
 
