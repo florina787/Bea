@@ -3,7 +3,7 @@ import { REVIEWED, type KnowledgeEntry } from "./types";
 export const CARE: KnowledgeEntry[] = [
   {
     id: "appointment-prep", title: "Preparing for an appointment", category: "care",
-    patterns: ["prepare for appointment", "prepare for my appointment", "doctor's appointment", "doctors appointment", "gp appointment", "what should i ask", "questions to ask", "questions for my doctor", "talk to my doctor", "see a doctor", "gynaecologist", "gynecologist"],
+    patterns: ["prepare for appointment", "doctor visit", "doctor's visit", "doctors visit", "gp visit", "clinic visit", "checklist for my doctor", "appointment checklist", "checklist for my appointment", "what to bring to my appointment", "prepare for my appointment", "doctor's appointment", "doctors appointment", "gp appointment", "what should i ask", "questions to ask", "questions for my doctor", "talk to my doctor", "see a doctor", "gynaecologist", "gynecologist"],
     short: "A little preparation helps you get much more from a short appointment.",
     detail: [
       "Write down your main concern in one sentence, and when it started.",

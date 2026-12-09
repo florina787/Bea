@@ -8,7 +8,7 @@ import { hash, norm } from "./text";
 import { loadHealthLibrary, MEDLINEPLUS_PREFIX, type HealthTopic, type TopicMatch } from "../library/healthLibrary";
 
 export const LISTEN = /\b((just )?(need|want|would like) (to|someone to) (talk|vent|chat|offload|let it out)|need (a|someone to) (chat|talk|listen)|can (i|we) (just )?(talk|vent|chat)|(just )?listen to me|someone to talk to|need to get (this|something|it) off my chest|need a friend)\b/;
-const MORE = /^(tell me more|more|go on|more please|and\??|what else|explain more|more detail|what (helps|can i do|causes (it|that|this))|how is (it|that|this) treated|is (it|that|this) (serious|normal|bad|common|dangerous)|what should i do)\b/;
+export const MORE = /^(tell me more|more|go on|more please|and\??|what else|explain more|more detail|keep going|what (helps|can i do|causes (it|that|this))|how is (it|that|this) (treated|diagnosed)|is (it|that|this) (serious|normal|bad|common|dangerous)|what should i do|should i (be )?worr(y|ied)|what are the (risks|treatments|options)|(is|does) (it|that|this) go away)\b/;
 
 const LISTENING = [
   "I'm here, and I'm listening. There's no right or wrong way to start, so share as much or as little as you like. I won't jump in with advice unless you ask for it.\nWhat's been on your mind?",
@@ -49,25 +49,58 @@ export const bloodClarify = (): GeneralReply => ({ kind: "clarify", confidence: 
   suggestions: ["On my underwear, between periods", "I saw blood in my pee", "In my poo or on toilet paper", "I coughed up blood", "I've had bleeding after menopause"] });
 
 const FIRST_PERSON_SYMPTOM = /\b(i|i'm|i've|my|me)\b/;
+const SUFFERING = /\b(i have|i've (got|had|been)|i get|i keep|i'?m (getting|having|suffering|struggling)|i can'?t|hurts?|hurting|aches?|aching|pain(ful)?|sore|itch\w*|swollen|swelling|rash|bleed\w*|dizzy|tired|exhausted|cough\w*|sick|nause\w*|throbbing|burning|lump|numb|tingl\w*|worse|keeps?)\b/;
 const relatedTitles = (t: HealthTopic, byId: Map<string, HealthTopic>) => t.r.map((id) => byId.get(id)?.t).filter(Boolean) as string[];
 
+// Longer-term risks that rise after menopause (NHS menopause overview, source "nhs-menopause").
+const MIDLIFE_RISK: Record<string, string> = {
+  "Heart Diseases": "After menopause, the risk of heart disease rises, so blood pressure, cholesterol, staying active and not smoking matter even more.",
+  "How to Prevent Heart Disease": "After menopause, the risk of heart disease rises, so blood pressure, cholesterol, staying active and not smoking matter even more.",
+  "Coronary Artery Disease": "After menopause, the risk of heart disease rises, so blood pressure, cholesterol, staying active and not smoking matter even more.",
+  "Osteoporosis": "Bone loss speeds up around menopause, which raises the risk of osteoporosis. Strength exercise, calcium and vitamin D help.",
+  "Weight Control": "Many people find their body shape and weight change around menopause. Strength exercise and protein help protect muscle.",
+};
 function midlifeLine(t: HealthTopic, facts: Partial<Record<SlotKey, Fact>>, s: ConversationState, text: string) {
   const symptom = MIDLIFE[t.t];
+  const risk = MIDLIFE_RISK[t.t];
+  if (risk) return /\b(menopaus\w*|perimenopaus\w*|the change|midlife)\b/.test(text) || Number(facts.age?.value ?? 0) >= 45 ? risk : "";
   if (!symptom) return "";
   const age = Number(facts.age?.value ?? 0);
   const menoContext = age >= 40 || s.topicsDiscussed.some((x) => /menopause|hot-flushes/.test(x)) || /\b(menopaus\w*|perimenopaus\w*|the change)\b/.test(text);
   return menoContext ? `In midlife, ${symptom} can also be one of the symptoms of perimenopause and menopause, so it's worth mentioning any changes to your periods when you talk to a clinician.` : "";
 }
 
+const MENO_WORDS = /\b(the )?(menopaus\w*|perimenopaus\w*|post-?menopaus\w*|peri|the change|midlife|mid-life)\b/g;
+const MENO_TOPICS = new Set(["Menopause", "Hormone Therapy for Menopause", "Primary Ovarian Insufficiency"]);
+/** "Does menopause cause joint pain?", "menopause and heart disease": answer about the specific topic, with the
+ *  menopause context, instead of a definition of menopause. Null unless the rest of the message names a topic clearly. */
+export async function specificWithMenopause(text: string, s: ConversationState, facts: Partial<Record<SlotKey, Fact>>, detailed: boolean, brief: boolean, reviewedText = ""): Promise<GeneralReply | null> {
+  const t = norm(text);
+  if (!new RegExp(MENO_WORDS.source).test(t)) return null;
+  const rest = t.replace(MENO_WORDS, " ").replace(/\s+/g, " ").trim();
+  // Only when something specific is left ("what is perimenopause" has nothing), and the reviewed answer doesn't
+  // already cover it ("contraception in perimenopause"). Checked before loading the library, which is large.
+  const content = rest.split(" ").filter((w) => w.length >= 4 && !/^(what|does|tell|about|with|during|cause[sd]?|causing|have|having|start|starting|still|need|when|will|much|many|signs?|symptoms?|normal|this|that|your|mean|means|going|through|related|link(ed)?|affect(s|ed)?|happen\w*)$/.test(w));
+  if (!content.length) return null;
+  const known = norm(reviewedText);
+  if (content.some((w) => known.includes(w.slice(0, 6)))) return null;
+  const lib = await loadHealthLibrary();
+  const [best] = lib.classify(rest, 3).filter((x) => x.strong);
+  if (!best || best.p < 0.6 || best.coverage < 0.5 || best.score < 4 || MENO_TOPICS.has(best.topic.t)) return null;
+  const g = await generalHealthReply(text, s, facts, detailed, brief, rest);
+  return g?.kind === "topic" ? g : null;
+}
+
 /** Answer from the general health library. Returns null if nothing health-related matched. */
-export async function generalHealthReply(text: string, s: ConversationState, facts: Partial<Record<SlotKey, Fact>>, detailed: boolean, brief: boolean): Promise<GeneralReply | null> {
+export async function generalHealthReply(text: string, s: ConversationState, facts: Partial<Record<SlotKey, Fact>>, detailed: boolean, brief: boolean, classifyText = text): Promise<GeneralReply | null> {
   const lib = await loadHealthLibrary();
   const t = norm(text);
 
   // "Tell me more" about the general topic we just discussed.
   const prev = s.libTopic ? lib.byId.get(s.libTopic) : undefined;
   if (prev && MORE.test(t)) {
-    const body = prev.m || prev.s;
+    const worry = /\b(worr(y|ied)|serious|dangerous|bad)\b/.test(t);
+    const body = (worry ? "I can't tell from here whether it's serious. It's worth seeing a clinician soon if it's new, severe, getting worse, not settling after a couple of weeks, or stopping you from doing everyday things. If you suddenly feel very unwell, call your local emergency number.\n\n" : "") + (prev.m || prev.s);
     return { kind: "more", topic: prev, confidence: "high", sources: [MEDLINEPLUS_PREFIX + prev.id],
       text: `${body}\n\nYou can read the full page on MedlinePlus for treatment options and questions to ask. If this is affecting you, a clinician can look at your situation properly.`,
       suggestions: relatedTitles(prev, lib.byId).slice(0, 3).map((r) => `Tell me about ${r.toLowerCase()}`) };
@@ -75,15 +108,18 @@ export async function generalHealthReply(text: string, s: ConversationState, fac
 
   // A short question about "it" or "that" with nothing to refer to needs clarifying, not a guess.
   if (t.split(" ").length <= 6 && /\b(it|that|this|those|them)\b/.test(t) && !/\b(it|that|this) (is|was) (a|an|my)\b/.test(t)) return null;
-  const m: TopicMatch[] = lib.classify(text, 3);
+  // A topic needs a real match: its title, a synonym or a symptom phrase, not only a word from its summary.
+  const m: TopicMatch[] = lib.classify(classifyText, 3).filter((x) => x.strong);
   if (!m.length || m[0].score < 4) return null;
   const [best] = m;
-  if (best.p < 0.45) {
+  // Mostly words no health topic uses ("blue elephant mountain"): offer the nearest topics, don't assert one.
+  if (best.p < 0.45 || (best.coverage < 0.5 && best.unknown >= 0.5)) {
     return { kind: "clarify", confidence: "low", sources: [], suggestions: m.map((x) => `Tell me about ${x.topic.t.toLowerCase()}`),
       text: `I want to be sure I give you the right information. It might be about ${m.map((x) => x.topic.t.toLowerCase()).join(", or ")}.\nWhich of these is closest, or can you tell me a little more?` };
   }
   const topic = best.topic;
-  const personal = FIRST_PERSON_SYMPTOM.test(t) && !/^(what|how|why|when|where|which|can|could|is|are|do|does|should|will|would|tell me|explain|define)\b/.test(t) && !t.endsWith("?");
+  // Sympathy only when she describes something she's going through, not for requests ("a schedule for my vitamins").
+  const personal = FIRST_PERSON_SYMPTOM.test(t) && SUFFERING.test(t) && !/^(what|how|why|when|where|which|can|could|is|are|do|does|should|will|would|tell me|explain|define|make|create|write|give|plan|help me)\b/.test(t) && !t.endsWith("?");
   const opener = personal ? ["I'm sorry you're dealing with that.", "Thanks for telling me. That sounds uncomfortable.", "That sounds difficult to live with."][(hash(text) + s.turn) % 3] + " " : "";
   const body = detailed && topic.m ? `${topic.s}\n\n${topic.m}` : topic.s;
   const mid = midlifeLine(topic, facts, s, t);

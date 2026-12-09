@@ -4,6 +4,8 @@
 // never used for training.
 export const SYMPTOM_LEXICON: [string, string[]][] = [
   // Women's health, cycles, menopause
+  ["Herbal Medicine", ["black cohosh", "evening primrose oil", "evening primrose", "red clover", "sage tablets", "dong quai", "st john's wort", "herbal remedies", "herbal supplements for menopause", "natural remedies for hot flushes", "herbal tea", "ashwagandha", "ginseng", "valerian", "maca root"]],
+  ["Dietary Supplements", ["supplements", "which supplements should i take", "multivitamin", "my vitamins", "vitamin tablets", "magnesium supplement", "fish oil", "omega 3 capsules", "collagen supplement"]],
   ["Vaginal Bleeding", ["heavy bleeding", "bleeding heavily", "flooding", "passing clots", "bleeding through my clothes", "lots of blood", "abnormal bleeding", "blood loss is abnormal", "bleeding between periods", "spotting between periods", "bleeding after sex", "unusual vaginal bleeding", "bleeding that won't stop", "irregular bleeding", "bleeding a lot", "losing a lot of blood", "bleeding more than usual", "bleeding for weeks", "brown discharge between periods", "bleeding after intercourse", "blood on my underwear", "on my underwear between periods", "blood stains on my underwear", "spots of blood in my underwear", "bleeding after my periods had stopped", "after my periods had stopped"]],
   ["Menstruation", ["periods are all over the place", "irregular periods", "periods coming closer together", "my period", "periods", "monthly bleeding", "menstrual cycle", "time of the month", "late period", "missed period", "period is late", "no period", "periods stopped", "short periods", "long periods", "period came twice this month"]],
   ["Period Pain", ["period cramps", "cramps during my period", "painful periods", "menstrual cramps", "dysmenorrhea", "tummy cramps on my period"]],
@@ -222,14 +224,15 @@ export const SYMPTOM_LEXICON: [string, string[]][] = [
   ["Health Checkup", ["check up", "physical exam", "annual checkup"]],
   ["Laboratory Tests", ["blood test results", "lab results", "blood work"]],
   ["Blood Count Tests", ["full blood count", "cbc", "complete blood count"]],
-  ["Talking With Your Doctor", ["gp doesn't listen", "doctor dismissed me", "not being taken seriously by my doctor", "how to talk to my doctor", "doctor doesn't listen", "questions to ask my doctor"]],
+  ["Talking With Your Doctor", ["gp doesn't listen", "doctor dismissed me", "not being taken seriously by my doctor", "how to talk to my doctor", "doctor doesn't listen", "questions to ask my doctor", "checklist for my doctor visit", "prepare for my appointment", "what to bring to my appointment"]],
   ["Medicines", ["medication", "my medicines", "side effects of my pills"]],
   ["Over-the-Counter Medicines", ["over the counter medicine", "pharmacy medicine"]],
   // Living well
   ["Exercise and Physical Fitness", ["exercise", "workout", "get fit", "fitness"]],
   ["How Much Exercise Do I Need?", ["how much exercise", "how many steps a day", "how often should i exercise"]],
   ["Exercise for Older Adults", ["exercise over 60", "exercise for older women"]],
-  ["Nutrition", ["eating to stay healthy", "eat better", "healthy food", "healthy eating", "what should i eat", "balanced diet", "nutrition"]],
+  ["Nutrition", ["eating to stay healthy", "eat better", "healthy food", "healthy eating", "what should i eat", "balanced diet", "nutrition", "a good breakfast", "healthy breakfast", "healthy lunch", "healthy snacks", "what to eat for dinner"]],
+  ["Carbohydrates", ["is sugar bad for me", "too much sugar", "cutting out sugar", "sugar cravings", "how much sugar", "added sugar", "carbs"]],
   ["Diets", ["diet", "keto", "intermittent fasting", "low carb"]],
   ["Vegetarian Diet", ["vegetarian", "vegan", "plant based diet"]],
   ["Caffeine", ["coffee", "caffeine", "too much tea"]],

@@ -3,8 +3,10 @@
 // Safety runs first and overrides everything. Health numbers come from deterministic modules, never from a model.
 import type { ConversationState, EngineMessage, Intent, Turn } from "./types";
 import { assessSafety } from "./safetyEngine";
+import { correctTypos } from "./spelling";
+import { smallTalk } from "./smallTalk";
 import { extract } from "./entities";
-import { retrieve, findTerm } from "./retrieval";
+import { retrieve, findTerm, GENERIC } from "./retrieval";
 import { classify } from "./intentClassifier";
 import { applyUserTurn, contextWindow, resolveTopic } from "./contextManager";
 import { chooseFollowUp } from "./followUpEngine";
@@ -17,7 +19,7 @@ import type { MuseProvider } from "../providers/types";
 import { MUSE_SYSTEM_PROMPT } from "../prompts/museSystemPrompt";
 import { libraryReply } from "../../modules/conversation/scriptedProvider";
 import type { ReplyContext } from "../../modules/conversation/types";
-import { bloodClarify, bloodUnclear, CLARIFY_FALLBACK, generalHealthReply, LISTEN, listenReply, type GeneralReply } from "./generalHealth";
+import { bloodClarify, bloodUnclear, CLARIFY_FALLBACK, generalHealthReply, LISTEN, listenReply, MORE, specificWithMenopause, type GeneralReply } from "./generalHealth";
 import { norm } from "./text";
 import { interviewStep, appendInterviewQuestion } from "../menopause/interviewTurn";
 import { trackSymptoms } from "../menopause/interview";
@@ -44,12 +46,18 @@ const groundingText = (es: (KnowledgeEntry | undefined)[]) => es.filter(Boolean)
 
 export async function respond(input: EngineInput): Promise<EngineOutput> {
   const sw = stopwatch();
+  // Her words are kept exactly as typed; the engine reads a copy with obvious typos fixed ("adn" -> "and").
   const userMsg: EngineMessage = { id: input.messageId, role: "user", text: input.text, at: Date.now() };
+  const typed = input.text;
+  input = { ...input, text: correctTypos(typed) };
   const x = extract(input.text);
   const place = input.state.facts.country?.value ?? x.facts.country?.value ?? input.place;
 
   // 1. Safety first: deterministic, independent of any model.
-  const safety = assessSafety(input.text, input.state, place);
+  // Both the typed and the corrected text are checked, so a typo can never hide an emergency.
+  const s1 = assessSafety(typed, input.state, place);
+  const s2 = input.text === typed ? s1 : assessSafety(input.text, input.state, place);
+  const safety = s1.override ? s1 : s2.override ? s2 : s1.level !== "none" ? s1 : s2;
   sw.lap("safetyMs");
 
   // 2. Retrieval and intent.
@@ -111,6 +119,19 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
   if (!e && LISTEN.test(norm(input.text))) return general(listenReply(input.text, state));
   // 3c. Blood without a location: ask where before answering.
   if (!e && bloodUnclear(input.text)) return general(bloodClarify());
+  // 3c2. A follow-up ("should I worry?", "tell me more") about the general topic we just discussed stays on it,
+  // even if a word in it ("worry") would otherwise match another topic.
+  if (input.state.libTopic && MORE.test(norm(input.text)) && !(hits[0]?.score >= 3)) {
+    const g = await generalHealthReply(input.text, input.state, state.facts, x.detailed, brief0);
+    if (g) { state.libTopic = input.state.libTopic; return general(g); }
+  }
+  // 3d. Small talk: "how are you", "are you a doctor", "what can you do", goodbyes, "ok", "lol".
+  const chat = !e ? smallTalk(input.text, input.state, input.name) : null;
+  if (chat) {
+    const q = checkQuality(chat.text, { brief: false, detailed: false, grounding: chat.text, allowQuestion: true, userText: input.text });
+    state.pending = undefined;
+    return { state, turn: { ...base, text: q.text, type: chat.kind, sources: [], suggestions: chat.suggestions, confidence: "high", timings: sw.done(), provider: "muse-local", quality: q.notes, actions: chat.actions } };
+  }
 
   // 4. Everyday conversation and her own records come from the reviewed companion library.
   if ((intent === "personal-data" || intent === "companion" || (intent === "emotional-support" && !e)) && input.appData) {
@@ -130,6 +151,11 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
     const g = await generalHealthReply(input.text, state, state.facts, x.detailed, brief0);
     sw.lap("retrievalMs");
     return general(g ?? CLARIFY_FALLBACK);
+  }
+  // 4c. "Menopause and heart disease": the specific topic, with the menopause context, beats a definition.
+  if (e && GENERIC.has(e.id) && !hits.some((h) => !GENERIC.has(h.entry.id)) && ["education", "general-question", "menopause", "personal-health", "symptom-explanation"].includes(intent)) {
+    const g = await specificWithMenopause(input.text, state, state.facts, x.detailed, brief0, groundingText([e]));
+    if (g) return general(g);
   }
   state.libTopic = undefined;
 

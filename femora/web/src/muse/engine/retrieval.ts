@@ -21,8 +21,13 @@ export function retrieve(text: string, currentTopic?: string): Hit[] {
     if (cur && (e.id === cur.id || cur.related.includes(e.id))) score += 0.75;   // context relevance
     hits.push({ entry: e, score, matched });
   }
+  // Specific over generic: "exercise and menopause" is about exercise, not a definition of menopause.
+  if (hits.some((h) => GENERIC.has(h.entry.id)) && hits.some((h) => !GENERIC.has(h.entry.id)))
+    for (const h of hits) if (!GENERIC.has(h.entry.id)) h.score += 2;
   return hits.sort((a, b) => b.score - a.score);
 }
+/** Overview entries that a more specific entry should beat when both match. */
+export const GENERIC = new Set(["menopause", "perimenopause"]);
 
 export function findTerm(text: string): Term | undefined {
   const t = norm(text);

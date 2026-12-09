@@ -80,6 +80,8 @@ export const MENOPAUSE: KnowledgeEntry[] = [
       "For people who can't or prefer not to use hormones, several non-hormonal prescription options have good evidence for flushes.",
       "CBT has evidence for helping with flushes, sleep and low mood related to menopause.",
       "Vaginal dryness and urinary symptoms can be treated with low-dose vaginal oestrogen or moisturisers.",
+      "For most healthy people under 60, or within 10 years of their last period, the benefits of hormone therapy usually outweigh the risks.",
+      "Risks to discuss include a small rise in breast cancer risk with combined HRT, which grows with longer use and falls after stopping, and a higher risk of blood clots and stroke with oestrogen tablets. Patches, gels and sprays don't appear to raise the clot risk at standard doses.",
     ],
     caveats: ["I can explain options, but I can't recommend starting, stopping or changing any medicine. That needs a conversation with a clinician who knows your history."],
     sources: ["S3", "nams-ht-2022", "nams-nonhormone-2023"], evidence: "established", reviewed: REVIEWED, safety: "sensitive",

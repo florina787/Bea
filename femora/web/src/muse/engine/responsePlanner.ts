@@ -25,13 +25,15 @@ const openerFor = (e: KnowledgeEntry, s: ConversationState, seed: number) => {
 };
 
 const CAUSE = /\b(cause|causes|because|linked|reason|due to|can come from|include|common reasons|often)\b/i;
-const HELP = /\b(help|helps|treat|treatment|options|effective|try|can|recommended|advise|exist)\b/i;
+const RISK = /\b(risk|risks|side effects?|safe|safety|caution|not suitable|blood clots?|cancer|stroke)\b/i;
+const RISK_G = new RegExp(RISK.source, "gi");
+const HELP = /\b(help|helps|treat|treatment|treated|medicines?|options|effective|try|can|recommended|advise|exist)\b/i;
 const STOP = new Set(["about", "after", "before", "could", "would", "should", "there", "their", "these", "those", "which", "still", "really", "period", "periods"]);
 const keyWords = (t: string) => new Set(t.toLowerCase().match(/[a-z]{5,}/g)?.filter((w) => !STOP.has(w)) ?? []);
 function pickDetail(e: KnowledgeEntry, focus: Focus, n: number, userText = "") {
   const kw = keyWords(userText);
   const overlap = (d: string) => [...keyWords(d)].filter((w) => kw.has(w) || [...kw].some((k) => k.slice(0, 6) === w.slice(0, 6))).length;
-  const ranked = e.detail.map((d, i) => ({ d, i, s: (focus === "causes" && CAUSE.test(d) ? 2 : 0) + (focus === "helps" && HELP.test(d) ? 2 : 0) + overlap(d) * 1.5 - i * 0.1 }));
+  const ranked = e.detail.map((d, i) => ({ d, i, s: (focus === "causes" && CAUSE.test(d) ? 2 : 0) + (focus === "helps" && HELP.test(d) ? 2 : 0) + (focus === "risks" ? 1.5 * (d.match(RISK_G) ?? []).length : 0) + (/\btreat/i.test(userText) && /\btreat/i.test(d) ? 3 : 0) + overlap(d) * 1.5 - i * 0.1 }));
   return ranked.sort((a, b) => b.s - a.s).slice(0, n).sort((a, b) => a.i - b.i).map((x) => x.d);
 }
 const lower1 = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -120,6 +122,11 @@ export function plan(p: PlanInput): Plan {
     parts.push(e.safety === "general" ? `Usually, yes. ${e.short}` : `It can be, and there's often a harmless explanation, but a few signs mean it should be checked. ${e.short}`);
     if (personal) parts.push(personal);
     if (e.seeCare?.length) parts.push(`It's worth getting it checked if you notice ${e.seeCare.slice(0, 3).join("; ")}.`);
+  } else if (p.intent === "follow-up" && focus === "risks") {
+    const det = pickDetail(e, "risks", p.brief ? 1 : 3, p.userText);   // lines already said are dropped by the quality check
+    parts.push(det.length > 1 ? det.map((d) => `- ${d}`).join("\n") : det[0] ?? e.short);
+    if (!p.brief && e.caveats?.length) parts.push(...e.caveats.filter((c) => RISK.test(c)).slice(0, 1));
+    parts.push("A clinician can go through how the benefits and risks apply to you.");
   } else if (p.intent === "follow-up" && !p.firstTurnOnTopic && personal) {
     parts.push(personal);                                     // answer moves the thread on, not a repeat
     if (!p.brief && focus !== "general") parts.push(...pickDetail(e, focus, 1, p.userText));
@@ -135,7 +142,7 @@ export function plan(p: PlanInput): Plan {
 
   // A light "not a diagnosis" note for personal concerns, at most once every 8 turns.
   let disclaimer = false;
-  if (isPersonal && e.safety !== "general" && (s.disclaimerTurn === undefined || s.turn - s.disclaimerTurn >= 8) && !p.brief) {
+  if (isPersonal && focus !== "risks" && e.safety !== "general" && (s.disclaimerTurn === undefined || s.turn - s.disclaimerTurn >= 8) && !p.brief) {
     parts.push("I can't tell the cause from a conversation, but this can help you decide what to do next."); disclaimer = true;
   }
 

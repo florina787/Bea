@@ -16,7 +16,10 @@ export interface HealthTopic {
   /** Distinctive summary words (training features). */ k: string[];
 }
 interface TopicsFile { source: string; sourceUrl: string; generated: string; count: number; topics: HealthTopic[] }
-export interface TopicMatch { topic: HealthTopic; p: number; score: number }
+export interface TopicMatch { topic: HealthTopic; p: number; score: number;
+  /** A title, synonym or symptom-phrase feature matched (not only summary words). */ strong: boolean;
+  /** Share of the message's content words that this topic knows. */ coverage: number;
+  /** Share of the message's content words the library has never seen ("elephant"). */ unknown: number }
 export interface HealthLibrary { topics: HealthTopic[]; generated: string; byId: Map<string, HealthTopic>; byTitle: Map<string, HealthTopic>; classify: (text: string, n?: number) => TopicMatch[]; trainingExamples: number }
 
 // ---------- features ----------
@@ -28,7 +31,11 @@ const STOP = new Set(("a an the and or but of to in on at for with from by is ar
   // Question and time words say little about which topic is meant.
   "day days week weeks month months year years time times one two three four five first last ago lately recently anymore still again " +
   "symptom symptoms sign signs cause causes caused treat treated treatment risk risks safe normal mean means work works help ok okay " +
-  "doctor gp come came go going went take taking always constantly usual like can't cant cannot won't don't doesn't").split(" "));
+  "doctor gp come came go going went take taking always constantly usual like can't cant cannot won't don't doesn't " +
+  // Judgement and filler words ("I had a hard week", "is sugar bad for me", "cool") point to no topic.
+  "bad good hard cool nice awful great terrible fine better worse best worst same today tonight yesterday tomorrow " +
+  "lol haha hmm um umm oh ah thanks thank hi hello hey bye yeah yep nope sure well wrong make made let give " +
+  "understand understands understanding nobody everybody anybody everyone people same").split(" "));
 const SUFFIX: [RegExp, string][] = [[/ies$/, "y"], [/(ss)$/, "$1"], [/([^aeiou])es$/, "$1e"], [/([a-z]{3})s$/, "$1"], [/([a-z]{3})ing$/, "$1"], [/([a-z]{3})ed$/, "$1"], [/([a-z]{3})ly$/, "$1"]];
 export function stem(w: string) { for (const [re, r] of SUFFIX) if (re.test(w)) return w.replace(re, r); return w; }
 const SPELL: Record<string, string> = { anaemia: "anemia", haemoglobin: "hemoglobin", diarrhoea: "diarrhea", oestrogen: "estrogen", coeliac: "celiac", haemorrhoids: "hemorrhoids", apnoea: "apnea", tumour: "tumor", tummy: "stomach", belly: "stomach", wee: "pee", wees: "pee", poo: "stool", poop: "stool", womb: "uterus" };
@@ -42,15 +49,21 @@ export function features(text: string): string[] {
 }
 
 // ---------- naive Bayes ----------
+// Words that help rank topics but can't identify one on their own ("same as before").
+const WEAK = new Set(["before", "after", "during", "while", "around", "small", "big", "little", "new", "old", "long", "short"]);
 const ALPHA = 0.05;
 function train(topics: HealthTopic[]) {
   const idx = new Map(topics.map((t, i) => [t.t, i]));
   const counts = new Map<string, Map<number, number>>();
   const totals = new Float64Array(topics.length);
   let examples = 0;
+  const strong = new Map<string, Set<number>>();
   const add = (c: number, text: string, w: number) => {
     examples++;
-    for (const f of features(text)) { let m = counts.get(f); if (!m) counts.set(f, (m = new Map())); m.set(c, (m.get(c) ?? 0) + w); totals[c] += w; }
+    for (const f of features(text)) {
+      let m = counts.get(f); if (!m) counts.set(f, (m = new Map())); m.set(c, (m.get(c) ?? 0) + w); totals[c] += w;
+      if (w >= 3 && !WEAK.has(f)) { let st = strong.get(f); if (!st) strong.set(f, (st = new Set())); st.add(c); }
+    }
   };
   topics.forEach((t, c) => {
     add(c, t.t, 4);
@@ -66,7 +79,9 @@ function train(topics: HealthTopic[]) {
   return {
     examples,
     classify(text: string, n = 3): TopicMatch[] {
-      const fs = features(text).filter((f) => counts.has(f));
+      const all = features(text);
+      const unigrams = all.filter((f) => !f.includes("_"));
+      const fs = all.filter((f) => counts.has(f));
       if (!fs.length) return [];
       const score = new Float64Array(topics.length);
       for (const f of fs) {
@@ -79,7 +94,10 @@ function train(topics: HealthTopic[]) {
       const max = score[top[0]];
       if (max <= 0) return [];
       const z = top.reduce((s, c) => s + Math.exp(score[c] - max), 0);
-      return top.slice(0, n).map((c) => ({ topic: topics[c], score: score[c], p: Math.exp(score[c] - max) / z }));
+      return top.slice(0, n).map((c) => ({ topic: topics[c], score: score[c], p: Math.exp(score[c] - max) / z,
+        strong: fs.some((f) => strong.get(f)?.has(c)),
+        coverage: unigrams.length ? unigrams.filter((f) => counts.get(f)?.has(c)).length / unigrams.length : 0,
+        unknown: unigrams.length ? unigrams.filter((f) => !counts.has(f)).length / unigrams.length : 0 }));
     },
   };
 }
