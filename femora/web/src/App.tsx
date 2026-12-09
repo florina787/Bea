@@ -27,6 +27,7 @@ const PricingPage = lazy(() => import("./site/pages/PricingPage").then((m) => ({
 const ShowcasePage = lazy(() => import("./architecture/ShowcasePage").then((m) => ({ default: m.ShowcasePage })));
 const WearablesPage = lazy(() => import("./architecture/WearablesPage").then((m) => ({ default: m.WearablesPage })));
 const TrustPage = lazy(() => import("./site/pages/TrustPage").then((m) => ({ default: m.TrustPage })));
+const PrivacyPage = lazy(() => import("./site/pages/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
 const Joy = lazy(() => import("./pages/Joy").then((m) => ({ default: m.Joy })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 
@@ -59,6 +60,7 @@ export function AppRoutes() {
         <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/trust" element={<TrustPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/architecture" element={<ShowcasePage />} />
         <Route path="/architecture/wearables" element={<WearablesPage />} />
         <Route path="/app" element={<AppShell />}>

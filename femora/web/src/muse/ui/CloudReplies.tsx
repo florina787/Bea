@@ -32,7 +32,7 @@ export function CloudReplies() {
         account ID and e-mail so it can check who you are and count your daily replies; FEMORA keeps only an anonymous daily count.
         The model only rephrases Muse's reviewed answer, and a sentence with a number that isn't in FEMORA's reviewed knowledge is
         never shown. This is general information, not medical advice. Please don't include names, contact details or medical record
-        numbers.
+        numbers. <a className="underline" href={`${import.meta.env.BASE_URL}privacy/`} target="_blank" rel="noopener">Privacy policy</a>
       </p>
       {!signInConfigured() ? <p className="mt-2 text-xs">Sign-in isn't configured on this build.</p>
         : user ? (
