@@ -1,0 +1,386 @@
+[
+ {
+  "area": "Onboarding",
+  "test": "first run shows onboarding or location question",
+  "result": "PASS",
+  "detail": "FEMORA Muse\nSkip\n\nSTEP 1 OF 5 · WELCOME\n\nWelcome, Bea.\n\nFEMORA Muse is a calm, private companion for women's health and life: conversation, food, cycles, health"
+ },
+ {
+  "area": "Home",
+  "test": "dashboard renders after onboarding",
+  "result": "PASS",
+  "detail": "YOUR MUSE\n\nGood afternoon, Bea.\n\nWould you like help setting up reminders for medication or upcoming check-ups?\n\nTalk to Muse\nSet up\nMuse suggests\n\nI can check for verified women's health events and w"
+ },
+ {
+  "area": "JoyMap",
+  "test": "empty state shown",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "JoyMap",
+  "test": "save disabled for empty/whitespace text",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "JoyMap",
+  "test": "add entry in category \"Felt confident\"",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "JoyMap",
+  "test": "add second entry (Music) and XSS-like text rendered as text",
+  "result": "PASS",
+  "detail": "rendered literally, no script"
+ },
+ {
+  "area": "JoyMap",
+  "test": "double-click submit creates exactly one entry",
+  "result": "PASS",
+  "detail": "occurrences 1"
+ },
+ {
+  "area": "JoyMap",
+  "test": "patterns chart counts categories",
+  "result": "PASS",
+  "detail": "Your patterns\nMusic\n2\nFelt confident\n1\nMoments\nMusic\nQA dbl\n12/9/2026\nMusic\n<img src=x onerror=window.__x=1> QA music\n12/9/2026\nFelt confident\nQA joy: gave a ta"
+ },
+ {
+  "area": "JoyMap",
+  "test": "entry persists after reload",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "JoyMap",
+  "test": "edit entry",
+  "result": "FAIL",
+  "detail": "No edit control exists (only add and delete)"
+ },
+ {
+  "area": "JoyMap",
+  "test": "search / filter entries",
+  "result": "FAIL",
+  "detail": "No search or filter control exists"
+ },
+ {
+  "area": "JoyMap",
+  "test": "delete entry",
+  "result": "PASS",
+  "detail": "3 -> 2"
+ },
+ {
+  "area": "JoyMap",
+  "test": "date shown per entry",
+  "result": "PASS",
+  "detail": "Moments\nMusic\n<img src=x onerror=window.__x=1> QA music\n12/9/2026\nFelt confident\nQA joy: gave a talk at work\n12/9/2026"
+ },
+ {
+  "area": "JoyMap",
+  "test": "Muse integration (entries used by Muse)",
+  "result": "INFO",
+  "detail": "Source: conversationEngine filters out \"joy\" actions; no code reads joy entries into Muse"
+ },
+ {
+  "area": "Profiles",
+  "test": "example profile selector lists profiles",
+  "result": "PASS",
+  "detail": "Onyx & Champagne, Emerald & Ivory, Midnight & Pearl"
+ },
+ {
+  "area": "Profiles",
+  "test": "Joy entries of profile A hidden from profile B",
+  "result": "FAIL",
+  "detail": "Filtered by profileId within one localStorage; not a security boundary"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "directory lists verified organisations",
+  "result": "PASS",
+  "detail": "[15,15]"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "search filters list",
+  "result": "PASS",
+  "detail": "[1,15]"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "search with no match shows empty state",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Sisterhood",
+  "test": "category filter toggles",
+  "result": "PASS",
+  "detail": "[1,15]"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "\"Free only\" filter",
+  "result": "PASS",
+  "detail": "[6,15]"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "list view and select organisation shows detail and official link",
+  "result": "PASS",
+  "detail": "https://www.menopause.org rel=noreferrer"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "interactive map loads (canvas)",
+  "result": "PASS",
+  "detail": "map elements 1 (tiles need network to openfreemap)"
+ },
+ {
+  "area": "Sisterhood",
+  "test": "\"Go to a city\" geocoding",
+  "result": "PASS",
+  "detail": "Showing Toronto, Ontario, Canada "
+ },
+ {
+  "area": "Sisterhood",
+  "test": "circles / lounge / match / events / join / post / report / block in app",
+  "result": "FAIL",
+  "detail": "Not implemented in app. Page says: Sisterhood circles\n\nMember circles (perimenopause, women living alone, food, fitness, career, book clubs and more) will open with secure accounts, moderation, reporting and blocking. Until then Muse w"
+ },
+ {
+  "area": "Club page",
+  "test": "circles/lounge/match/constellation labelled as preview/fictional",
+  "result": "PASS",
+  "detail": "labels present"
+ },
+ {
+  "area": "Club page",
+  "test": "any join/register/post control",
+  "result": "INFO",
+  "detail": "1 such buttons"
+ },
+ {
+  "area": "Guardian",
+  "test": "emergency call link uses tel:",
+  "result": "PASS",
+  "detail": "tel:911"
+ },
+ {
+  "area": "Guardian",
+  "test": "add trusted contact",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Guardian",
+  "test": "SOS opens drafts to trusted people (no automatic sending)",
+  "result": "PASS",
+  "detail": "3 draft links; Automatic alert when a check-in is missed"
+ },
+ {
+  "area": "Guardian",
+  "test": "add check-in",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Guardian",
+  "test": "missed check-in alerts contacts without the app open",
+  "result": "FAIL",
+  "detail": "No server or push job exists; check-ins only evaluate while the page is open (source review)"
+ },
+ {
+  "area": "Guardian",
+  "test": "data persists after reload",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "MedScan",
+  "test": "add lab result with range",
+  "result": "FAIL",
+  "detail": "ERROR locator.evaluate: Error: strict mode violation: locator('form').filter({ has: getByRole('button', { name: 'Add result' }) }).getByLabel('Test') resolved to 2 elements:"
+ },
+ {
+  "area": "MedScan",
+  "test": "symptom checker returns guidance",
+  "result": "PASS",
+  "detail": "MedScan explains; it doesn't diagnose or replace a clinician. Results are compared only with the reference range printed on your own report. In an emergency, call your local emergency number."
+ },
+ {
+  "area": "MedScan",
+  "test": "document/photo upload and OCR",
+  "result": "INFO",
+  "detail": "0 file inputs on page"
+ },
+ {
+  "area": "Body",
+  "test": "log a blood pressure reading",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Body",
+  "test": "export CSV available after data",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Body",
+  "test": "reading persists after reload",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Connections",
+  "test": "add person",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Connections",
+  "test": "share actions build drafts (WhatsApp/email/text)",
+  "result": "PASS",
+  "detail": "7 draft links"
+ },
+ {
+  "area": "Discover",
+  "test": "save your own event",
+  "result": "FAIL",
+  "detail": ""
+ },
+ {
+  "area": "Discover",
+  "test": "category filter",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Discover",
+  "test": "event persists after reload",
+  "result": "FAIL",
+  "detail": ""
+ },
+ {
+  "area": "Help",
+  "test": "search answers",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Help",
+  "test": "guided tour starts",
+  "result": "PASS",
+  "detail": "http://localhost:4173/app/copilot"
+ },
+ {
+  "area": "Records",
+  "test": "synthetic sample viewable",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Records",
+  "test": "real Epic connect",
+  "result": "INFO",
+  "detail": "Needs Google sign-in + Epic sandbox account; BLOCKED here"
+ },
+ {
+  "area": "Healthcare (/app/care)",
+  "test": "planned page honestly labelled",
+  "result": "PASS",
+  "detail": "Healthcare\nCOMING\n\nClinician discovery, appointments, questions and downloadable summaries\n\nThis part of FEMORA Muse is being built (phase 7). Nothing here is m"
+ },
+ {
+  "area": "Settings",
+  "test": "theme switch to dark",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Settings",
+  "test": "theme persists after reload",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Settings",
+  "test": "memory toggle",
+  "result": "FAIL",
+  "detail": "ERROR locator.isChecked: Timeout 30000ms exceeded."
+ },
+ {
+  "area": "Settings",
+  "test": "export my data downloads JSON with module data",
+  "result": "PASS",
+  "detail": "femora-muse-data.json 3162 bytes"
+ },
+ {
+  "area": "Settings",
+  "test": "delete all data clears localStorage",
+  "result": "PASS",
+  "detail": "remaining keys femora:v1:contacts:bea,femora:v1:joy,femora:v1:guardians:bea"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app/joy",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app/sisterhood",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app/copilot",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app/reminders",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app/food",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "no horizontal overflow /app/guardian",
+  "result": "PASS",
+  "detail": "390 vs 390"
+ },
+ {
+  "area": "Mobile",
+  "test": "JoyMap add on phone",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Mobile",
+  "test": "Sisterhood shows map preview button on phone",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Console",
+  "test": "page errors during run",
+  "result": "PASS",
+  "detail": ""
+ }
+]
