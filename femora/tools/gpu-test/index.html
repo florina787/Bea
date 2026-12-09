@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Disposable local hardware test for FEMORA Phase 6B. Not part of the FEMORA app and never deployed.
+     Network: the Transformers.js library and ONNX Runtime files come from cdn.jsdelivr.net; model files come from
+     Hugging Face (huggingface.co and its *.hf.co download hosts). Nothing else is contacted, and prompts and
+     replies never leave this page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-U8tG2VxbwjYFjHmyQPx+vB3yGl22BWJufHb8h8x69a4=' https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FEMORA · Qwen3 WebGPU hardware test</title>
+<script type="importmap">
+{
+  "imports": { "@huggingface/transformers": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js" },
+  "integrity": { "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js": "sha384-xFDNfwR3J/vPYzGjMr1VSM8LHIcA+ii2Ha4x+6WAuISKpT9I0dxgF/mVQW+I0kSd" }
+}
+</script>
+<style>
+  :root { font-family: system-ui, sans-serif; color: #1d1d1f; background: #faf8f5; }
+  body { max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; }
+  .card { background: #fff; border: 1px solid #e5e0d8; border-radius: 12px; padding: 1rem; margin: .8rem 0; }
+  .warn { background: #fff7e6; border-color: #f0c36d; } .bad { background: #fdecec; border-color: #e5a1a1; } .ok { background: #ecf8ef; border-color: #9bd3a8; }
+  button { font: inherit; padding: .45rem .9rem; border-radius: 999px; border: 1px solid #b9b2a7; background: #fff; cursor: pointer; margin: .2rem .3rem .2rem 0; }
+  button.primary { background: #1f4d3a; color: #fff; border-color: #1f4d3a; } button:disabled { opacity: .45; cursor: not-allowed; }
+  progress { width: 100%; height: 14px; } table { border-collapse: collapse; width: 100%; font-size: .9rem; } td, th { text-align: left; padding: .25rem .4rem; border-top: 1px solid #eee; vertical-align: top; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #f4f1ec; padding: .7rem; border-radius: 8px; font-size: .82rem; max-height: 320px; overflow: auto; }
+  .muted { color: #6b665e; font-size: .88rem; } label { display: block; margin: .3rem 0; }
+</style>
+</head>
+<body>
+<h1>FEMORA · Qwen3 WebGPU hardware test</h1>
+<p class="muted">A disposable local test. It runs the model on this computer's GPU with Transformers.js 4.3.2. No account, token or paid service is used. Prompts and replies stay on this page and are never sent anywhere.</p>
+
+<div class="card warn"><b>What this page contacts:</b> <code>cdn.jsdelivr.net</code> for the library and ONNX Runtime, and <b>Hugging Face</b> (<code>huggingface.co</code> and its <code>*.hf.co</code> download hosts) for the model files. Those services see your IP address and browser, as with any download. They never receive your prompts or the generated text.</div>
+
+<h2>1. Browser and GPU check</h2>
+<div id="env" class="card">Checking…</div>
+
+<h2>2. Choose one model (nothing downloads until you confirm)</h2>
+<div class="card">
+  <label><input type="radio" name="model" value="Qwen3-4B" checked> <b>Qwen3-4B</b> (q4f16) · about <b>2.83 GB</b> · the model under test</label>
+  <label><input type="radio" name="model" value="Qwen3-1.7B"> Qwen3-1.7B (q4f16) · about 1.43 GB · fallback candidate, tested separately</label>
+  <label><input type="radio" name="model" value="Qwen3-0.6B"> Qwen3-0.6B (q4f16) · about 0.57 GB · fallback candidate, tested separately</label>
+  <p class="muted">The page never switches models by itself. If a model fails, it stops and reports the error.</p>
+  <label><input type="checkbox" id="consent"> I agree to download about <b id="consentSize">2.83 GB</b> from Hugging Face into this browser's cache.</label>
+  <button id="load" class="primary" disabled>Download and load</button>
+  <button id="run" disabled>Run synthetic test</button>
+  <button id="clear">Clear cached model files</button>
+  <button id="persist">Ask the browser to keep the cache</button>
+</div>
+
+<h2>3. Status</h2>
+<div class="card">
+  <div id="status">Idle.</div>
+  <progress id="bar" max="1" value="0"></progress>
+  <div id="progressText" class="muted"></div>
+  <table id="files"><thead><tr><th>File</th><th>Downloaded</th><th>Size</th></tr></thead><tbody></tbody></table>
+</div>
+
+<h2>4. Results</h2>
+<div id="results" class="card muted">No results yet.</div>
+<p class="muted">Copy the JSON below and send it back. It contains browser and GPU details (vendor, architecture, limits), timings and the short synthetic replies. It contains no personal data.</p>
+<button id="copy">Copy results JSON</button>
+<pre id="json">{}</pre>
+
+<script type="module" src="./gpu-test.js"></script>
+</body>
+</html>
