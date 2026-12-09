@@ -1,0 +1,8 @@
+# Remote state in the versioned bucket created by inference.tf. Copy to backend.tf only after the bucket exists,
+# then run `terraform init -migrate-state` (docs/PHASE_C_REMOTE_INFERENCE.md, section 6).
+terraform {
+  backend "gcs" {
+    bucket = "femora-516922-tfstate"
+    prefix = "femora"
+  }
+}

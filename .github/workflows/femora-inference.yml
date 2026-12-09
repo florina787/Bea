@@ -1,0 +1,155 @@
+name: FEMORA inference (GCP)
+
+# Phase C: the private femora-llm service (Ollama CPU + qwen3-vl:2b-instruct) and the budget kill switch.
+#  - Pull requests: script checks and the model lock format. No Google Cloud access.
+#  - Manual only (workflow_dispatch) for anything in Google Cloud. Run it from the branch that holds femora/inference/
+#    ("Use workflow from: feature/femora-remote-inference" until that branch merges), in the protected gcp-staging environment, which
+#    needs the owner's approval. Nothing runs until Terraform (enable_inference = true) has been approved and applied.
+#      build      build and verify the image locally on the runner, report its size and a CPU smoke test. No push.
+#      deploy     build and verify on the runner, push, deploy femora-llm-staging and femora-killswitch.
+#      benchmark  synthetic prompts only, through the backend's operator endpoint: cold start, warm, 2 and 4 concurrent,
+#                 cancellation. Fails (and says to report GPU options) if warm first token > 8 s or a typical reply > 30 s.
+on:
+  pull_request:
+    paths:
+      - "femora/inference/**"
+      - ".github/workflows/femora-inference.yml"
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [build, deploy, benchmark]
+        default: build
+
+permissions:
+  contents: read
+
+concurrency:
+  group: femora-inference
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: femora-516922
+  PROJECT_NUMBER: "191446371903"
+  REGION: northamerica-northeast1
+  LLM_SERVICE: femora-llm-staging
+  KILLSWITCH: femora-killswitch
+  API_SERVICE: femora-api-staging
+
+jobs:
+  check:
+    name: Scripts and model lock
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: femora/inference } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Skipped where femora/inference/ doesn't exist yet (main, before the Phase C branch merges).
+      - if: hashFiles('femora/inference/models.lock') != ''
+        run: sh -n entrypoint.sh && sh -n verify-model.sh
+      - if: hashFiles('femora/inference/models.lock') != ''
+        run: |
+          grep -qE '^MODEL=qwen3-vl:2b-instruct$' models.lock
+          test "$(grep -cE '^BLOB sha256:[0-9a-f]{64} [0-9]+$' models.lock)" -ge 3 || { echo "models.lock must pin every blob"; exit 1; }
+          ! grep -RInE 'HF_TOKEN|API_KEY|PRIVATE KEY' . || { echo "No credentials belong in the image"; exit 1; }
+
+  build:
+    name: Build and verify the image
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'build'
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build (fails if any checksum differs from the pins)
+        run: docker build -t femora-llm:ci femora/inference
+      - name: Report the size
+        run: |
+          SIZE=$(docker image inspect femora-llm:ci --format '{{.Size}}')
+          echo "### femora-llm image: $((SIZE / 1000000)) MB uncompressed" >> "$GITHUB_STEP_SUMMARY"
+      - name: CPU smoke test (model loads, one short synthetic reply)
+        run: |
+          docker run -d --name llm -p 8080:8080 -e PORT=8080 femora-llm:ci
+          for i in $(seq 120); do curl -sf localhost:8080/api/version >/dev/null && break; sleep 2; done
+          curl -sf localhost:8080/api/version
+          curl -sf localhost:8080/api/chat -d '{"model":"qwen3-vl:2b-instruct","stream":false,"messages":[{"role":"user","content":"Say hello in five words."}],"options":{"num_predict":16}}' | jq -e '.message.content | length > 0'
+          docker logs llm 2>&1 | tail -5
+          docker rm -f llm
+
+  deploy:
+    name: Deploy femora-llm-staging and the kill switch
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'deploy' && github.repository == 'florina787/Bea'
+    needs: check
+    runs-on: ubuntu-latest
+    environment: gcp-staging # protected: requires the owner's approval
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Refuse unless configured
+        run: test -n "${{ vars.GCP_WIF_PROVIDER }}" && test -n "${{ vars.GCP_DEPLOYER_SA }}" && test "${{ vars.GCP_INFERENCE_ENABLED }}" = "true" || { echo "Apply the approved Terraform plan, then set GCP_INFERENCE_ENABLED=true."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build (fails if any checksum differs from the pins)
+        run: docker build -t femora-llm:ci femora/inference
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Push the verified image
+        run: |
+          IMG="$REGION-docker.pkg.dev/$PROJECT_ID/femora-llm/femora-llm:${GITHUB_SHA::12}"
+          docker tag femora-llm:ci "$IMG"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMG"
+          echo "IMG=$IMG" >> "$GITHUB_ENV"
+      - name: Deploy femora-llm-staging (private; IAM, scaling and size stay as Terraform set them)
+        run: |
+          gcloud run deploy "$LLM_SERVICE" --region "$REGION" --image "$IMG" --quiet
+          test "$(gcloud run services get-iam-policy "$LLM_SERVICE" --region "$REGION" --format=json | jq '[.bindings[]?.members[]? | select(. == "allUsers" or . == "allAuthenticatedUsers")] | length')" = 0
+          U=$(gcloud run services describe "$LLM_SERVICE" --region "$REGION" --format='value(status.url)')
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$U/api/version")" = 403 || { echo "femora-llm answered without authentication"; exit 1; }
+      - name: Deploy the kill switch with the current backend image
+        run: |
+          API_IMG=$(gcloud run services describe "$API_SERVICE" --region "$REGION" --format='value(spec.template.spec.containers[0].image)')
+          gcloud run deploy "$KILLSWITCH" --region "$REGION" --image "$API_IMG" --quiet
+          U=$(gcloud run services describe "$KILLSWITCH" --region "$REGION" --format='value(status.url)')
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$U/v1/killswitch/budget")" = 403
+          echo "### Deployed $LLM_SERVICE ($IMG) and $KILLSWITCH ($API_IMG)" >> "$GITHUB_STEP_SUMMARY"
+
+  benchmark:
+    name: Benchmark (synthetic prompts)
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'benchmark' && github.repository == 'florina787/Bea'
+    runs-on: ubuntu-latest
+    environment: gcp-staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - id: idtoken
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+          token_format: id_token
+          id_token_audience: https://${{ env.API_SERVICE }}-${{ env.PROJECT_NUMBER }}.${{ env.REGION }}.run.app
+          id_token_include_email: true
+      - name: Run the benchmark
+        env:
+          TOKEN: ${{ steps.idtoken.outputs.id_token }}
+        run: |
+          set -e
+          U="https://$API_SERVICE-$PROJECT_NUMBER.$REGION.run.app"
+          run() { curl -sf --max-time 290 -X POST "$U/v1/ops/benchmark" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$1" | tee -a bench.jsonl; echo >> bench.jsonl; }
+          run '{"concurrency":1,"prompt":"typical"}'   # cold (the service is scaled to zero beforehand)
+          run '{"concurrency":1,"prompt":"typical"}'   # warm
+          run '{"concurrency":1,"prompt":"short"}'
+          run '{"concurrency":2,"prompt":"typical"}'
+          run '{"concurrency":4,"prompt":"typical"}'
+          run '{"concurrency":1,"prompt":"cancel"}'
+          jq -s '.' bench.jsonl > bench.json
+          { echo '### femora-llm benchmark'; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          FIRST=$(jq '.[1].results[0].first_token_ms' bench.json); TOTAL=$(jq '.[1].results[0].total_ms' bench.json)
+          echo "warm first token: ${FIRST} ms, typical reply: ${TOTAL} ms"
+          if [ "$(jq -n "$FIRST > 8000 or $TOTAL > 30000")" = true ]; then
+            echo "::error::CPU is too slow (gate: first token ≤ 8 s, typical reply ≤ 30 s). Stop and report GPU options; nothing is provisioned automatically."
+            exit 1
+          fi

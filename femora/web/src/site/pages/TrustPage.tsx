@@ -7,8 +7,8 @@ const CAN = ["Help you record cycles, symptoms, meals, sleep, blood pressure and
 const CANNOT = ["Diagnose any condition or tell you your menopause stage", "Predict when your final period will be", "Change, start or stop any medication", "Replace a clinician, therapist or emergency service", "Confirm that an SOS message was delivered", "Guarantee accuracy of food or nutrient estimates"];
 const DATA = [
   ["Stored only on your device", "Everything you record: cycles, symptoms, meals, measurements, reminders, conversations, contacts, emergency card. Browser storage, not encrypted at rest yet."],
-  ["Sent only when you act", "Map tiles from OpenFreeMap/OpenStreetMap when you open the map; a city name to OpenStreetMap search when you press Go; your messages to your own llama.cpp server if you connect one; drafts to WhatsApp/SMS/email apps when you press send."],
-  ["Never sent", "Your health records. No account, no analytics, no advertising trackers. Fonts and media are self-hosted."],
+  ["Sent only when you act", "Map tiles from OpenFreeMap/OpenStreetMap when you open the map; a city name to OpenStreetMap search when you press Go; your messages to your own llama.cpp server if you connect one; your recent Muse conversation to FEMORA's private cloud model in Montréal, only if you sign in with Google and turn on cloud replies (see the privacy policy); drafts to WhatsApp/SMS/email apps when you press send."],
+  ["Never sent", "Your health records. No FEMORA account, no analytics, no advertising trackers. Fonts and media are self-hosted."],
 ];
 
 export function TrustPage() {
@@ -25,7 +25,8 @@ export function TrustPage() {
 
       <section className="mx-auto max-w-5xl px-5 py-10"><Reveal><h2 className="font-display text-4xl">Your data</h2></Reveal>
         <div className="mt-6 space-y-4">{DATA.map(([t, d]) => <Reveal key={t} className="site-glass rounded-[20px] p-6"><h3 className="font-display text-2xl">{t}</h3><p className="mt-1 text-[15px] text-[#4a443c]">{d}</p></Reveal>)}</div>
-        <Reveal className="mt-6 text-[15px] text-[#4a443c]"><b>Consent & deletion.</b> Muse remembers a fact only after you approve it; review or delete memories anytime. Profile & privacy → Your data exports everything as a file or deletes it in one step. The interactive demo uses a separate storage area and is removed when you exit it.</Reveal>
+        <Reveal className="mt-6 text-[15px] text-[#4a443c]"><Link className="underline" to="/privacy">Read the full privacy policy</Link>.</Reveal>
+        <Reveal className="mt-4 text-[15px] text-[#4a443c]"><b>Consent & deletion.</b> Muse remembers a fact only after you approve it; review or delete memories anytime. Profile & privacy → Your data exports everything as a file or deletes it in one step. The interactive demo uses a separate storage area and is removed when you exit it.</Reveal>
       </section>
 
       <section className="bg-[#f4f1ea] py-16"><div className="mx-auto max-w-5xl px-5">

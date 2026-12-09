@@ -57,6 +57,34 @@ jobs:
             echo "::error::A backend URL was found in the Pages-style build. The live site must stay disconnected."; exit 1
           fi
           echo "No backend URL in $(find dist -type f | wc -l) built files."
+      - name: Default Pages build is disconnected (no backend, no sign-in, base CSP)
+        run: npm run check:public
+
+      # Public access: the same Pages build with the two public repository variables set. A placeholder client ID is
+      # used here (CI has no access to the real one and doesn't need it).
+      - name: Public-access configuration is validated
+        run: |
+          npm run public:config
+          echo "VITE_MUSE_BACKEND_URL=$FEMORA_PUBLIC_BACKEND_URL" >> "$GITHUB_ENV"
+          echo "VITE_GOOGLE_CLIENT_ID=$FEMORA_GOOGLE_CLIENT_ID" >> "$GITHUB_ENV"
+        env:
+          FEMORA_PUBLIC_BACKEND_URL: ${{ env.STAGING_URL }}
+          FEMORA_GOOGLE_CLIENT_ID: 000000000000-femoracitestclient.apps.googleusercontent.com
+      - name: Public-access Pages build (approved backend + Google sign-in)
+        run: npx vite build --outDir dist-public && node scripts/postbuild.mjs
+        env:
+          FEMORA_BASE: /Bea/
+          VITE_SITE_URL: https://florina787.github.io/Bea/
+          FEMORA_DIST: dist-public
+      - name: Public-access build is connected only to the approved backend, secret-free, with a matching CSP
+        run: |
+          FEMORA_DIST=dist-public npm run check:public
+          if grep -rlE 'GOCSPX-|sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC )?PRIVATE KEY-----' dist-public; then
+            echo "::error::Something that looks like a secret is in the public-access build."; exit 1
+          fi
+        env:
+          FEMORA_PUBLIC_BACKEND_URL: ${{ env.STAGING_URL }}
+          FEMORA_GOOGLE_CLIENT_ID: 000000000000-femoracitestclient.apps.googleusercontent.com
 
       - name: Staging-mode build (status checks only)
         run: npx vite build --mode staging --outDir dist-staging

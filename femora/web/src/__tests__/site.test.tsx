@@ -96,7 +96,7 @@ describe("interactive demo is labelled and isolated", () => {
 describe("SEO build script", () => {
   it("generates per-page metadata, 404 fallback, sitemap and robots", () => {
     const src = readFileSync(resolve(process.cwd(), "scripts/postbuild.mjs"), "utf8");
-    for (const p of ["features", "demo", "club", "how-it-works", "gallery", "pricing", "trust"]) expect(src).toContain(`["${p}"`);
+    for (const p of ["features", "demo", "club", "how-it-works", "gallery", "pricing", "privacy", "trust"]) expect(src).toContain(`["${p}"`);
     expect(src).toMatch(/404\.html/); expect(src).toMatch(/sitemap\.xml/); expect(src).toMatch(/robots\.txt/); expect(src).toMatch(/Content-Security-Policy/);
   });
 });

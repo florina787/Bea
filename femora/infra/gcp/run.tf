@@ -19,8 +19,9 @@ resource "google_cloud_run_v2_service" "api" {
   labels              = { app = "femora", env = each.value.env }
 
   template {
-    service_account                  = google_service_account.runtime.email
-    timeout                          = "30s"
+    service_account = google_service_account.runtime.email
+    # 300 s only on staging with Phase C on (a streamed reply can take minutes on a cold start); 30 s otherwise.
+    timeout                          = each.key == "staging" && var.enable_inference ? "300s" : "30s"
     max_instance_request_concurrency = 40
     scaling {
       min_instance_count = 0
@@ -53,6 +54,26 @@ resource "google_cloud_run_v2_service" "api" {
         name  = "FEMORA_RATE_LIMIT_PER_MINUTE"
         value = "60"
       }
+      # Phase C, staging only. FEMORA_HOSTED_INFERENCE is the manual kill switch (default "off").
+      dynamic "env" {
+        for_each = each.key == "staging" && var.enable_inference ? {
+          FEMORA_HOSTED_INFERENCE             = var.hosted_inference
+          FEMORA_LLM_URL                      = local.llm_url
+          FEMORA_GOOGLE_CLIENT_IDS            = var.google_client_id
+          FEMORA_MONTHLY_INFERENCE_BUDGET_USD = tostring(var.inference_budget_usd)
+          FEMORA_PER_USER_DAILY               = "10"
+          FEMORA_GLOBAL_DAILY                 = "200"
+          FEMORA_PER_USER_PER_MINUTE          = "6"
+          FEMORA_MAX_OUTPUT_TOKENS            = "384"
+          FEMORA_QUOTA_STORE                  = "firestore"
+          FEMORA_FIRESTORE_PROJECT            = var.project_id
+          FEMORA_MONTHLY_COMPUTE_CAP_USD      = tostring(var.inference_budget_usd)
+        } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
       startup_probe {
         http_get {
           path = "/readyz"
@@ -75,9 +96,12 @@ resource "google_cloud_run_v2_service" "api" {
 
   # CI deploys new images; Terraform owns everything else.
   lifecycle {
-    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels, template[0].revision]
+    # template[0].revision is NOT ignored: gcloud deploys set an explicit revision name, and re-sending that name with a
+    # changed template fails with "409 Revision ... with different configuration already exists". Unset, Cloud Run
+    # generates a fresh name on each Terraform update.
+    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels]
   }
-  depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull]
+  depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull, google_project_iam_member.runtime_firestore]
 }
 
 # The deployer may roll out new revisions of these services only (not create others, not change IAM).

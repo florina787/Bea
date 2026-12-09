@@ -1,0 +1,4 @@
+*
+!models.lock
+!verify-model.sh
+!entrypoint.sh

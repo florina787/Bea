@@ -21,4 +21,5 @@ def readiness(request: Request) -> dict:
 def health(request: Request) -> dict:
     s = request.app.state.settings
     return {"status": "ok", "service": "femora-api", "environment": s.environment, "version": s.version,
-            "inference": "on-device", "hosted_inference_enabled": False, "budget_usd": 0, "stores_personal_data": False}
+            "inference": "cloud" if s.cloud_ready else "on-device", "hosted_inference_enabled": s.cloud_ready,
+            "budget_usd": s.monthly_inference_budget_usd if s.cloud_ready else 0, "stores_personal_data": False}

@@ -3,3 +3,5 @@ fastapi==0.165.2
 uvicorn==0.56.0
 google-auth==2.63.3
 requests==2.34.2
+# Streaming client for the private femora-llm service (Phase C).
+httpx==0.29.0

@@ -11,6 +11,7 @@ import { DEFAULT_LLAMA, llamaProvider, testLlama, type LlamaConfig } from "../mo
 import { setProvider } from "../modules/conversation/router";
 import { scriptedProvider } from "../modules/conversation/scriptedProvider";
 import { useBackendStatus } from "../muse/ui/useBackendStatus";
+import { CloudReplies } from "../muse/ui/CloudReplies";
 
 function exportAll() {
   const data = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith(prefix())).map((k) => [k, JSON.parse(localStorage.getItem(k) ?? "null")]));
@@ -113,7 +114,8 @@ function StagingServer() {
         <Button size="sm" disabled={!b.enabled || s.state === "checking"} onClick={() => { void b.check(); }}>Check connection</Button>
       </div>
       <p className="mt-2 text-sm" role="status">{s.message}{s.version ? ` (version ${s.version})` : ""}</p>
-      <p className="mt-1 text-xs text-muted">Status checks ask only "are you up?" and "are hosted replies allowed?". They carry no messages, health details or account information, and send no cookies. Your browser's IP address is visible to the server, as with any website. Hosted replies are off, so your conversations are never sent.</p>
+      <p className="mt-1 text-xs text-muted">Status checks ask only "are you up?" and "are hosted replies allowed?". They carry no messages, health details or account information, and send no cookies. Your browser's IP address is visible to the server, as with any website.</p>
+      {b.enabled && s.inferencePermitted && <CloudReplies />}
     </div>
   );
 }

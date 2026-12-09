@@ -1,4 +1,6 @@
-"""Settings come only from environment variables. Nothing secret is needed: there are no API keys."""
+"""Settings come only from environment variables. There are no API keys: the backend reaches the private model service
+with a Google-signed service-to-service token, and people sign in with Google. Any Google account with a verified e-mail may use cloud inference, within the per-user,
+global and monthly limits below; there is no invitation list."""
 from __future__ import annotations
 
 import os
@@ -26,8 +28,32 @@ class Settings:
     operator_principals: tuple[str, ...] = ()      # service-account / user e-mails allowed to call /v1/ops/*
     max_body_bytes: int = 16_384
     rate_limit_per_minute: int = 60                # per client IP, per instance
-    hosted_inference_enabled: bool = False         # $0 policy: always False in this release
+    # Cloud inference (Phase C). Off unless FEMORA_HOSTED_INFERENCE=on AND every setting below is present, and
+    # never on in production in this phase (a code change and review are needed for that).
+    hosted_inference_enabled: bool = False
     monthly_inference_budget_usd: int = 0
+    llm_url: str = ""                              # private femora-llm Cloud Run URL
+    llm_model: str = "qwen3-vl:2b-instruct"
+    llm_runtime: str = "Ollama on Cloud Run (CPU, Montréal)"
+    google_client_ids: tuple[str, ...] = ()        # OAuth client ID(s) for "Sign in with Google" (public values)
+    per_user_daily: int = 10
+    global_daily: int = 200
+    per_user_per_minute: int = 6
+    max_output_tokens: int = 384
+    llm_timeout_s: int = 240                       # whole reply; Cloud Run's request timeout is 300 s
+    benchmark_daily: int = 6                       # operator benchmark runs per day
+    # Persistent limits and the monthly compute meter (app/quota.py). Staging requires Firestore; memory is local only.
+    quota_store: str = "memory"                    # memory | firestore
+    firestore_project: str = ""
+    firestore_database: str = "(default)"
+    monthly_compute_cap_usd: float = 10.0          # gross Cloud Run compute for inference, before the free tier; at most 10
+    # Montréal (Tier 2) request-based rates, verified 2026-12-08: $0.0000336/vCPU-s, $0.0000035/GiB-s.
+    # femora-llm 8 vCPU + 16 GiB = $0.0003248/s; the API relay 1 vCPU + 0.5 GiB = $0.00003535/s.
+    usd_per_second: float = 0.0003248 + 0.00003535
+    role: str = "api"                              # "api" or "killswitch" (same image, different routes)
+    killswitch_service: str = ""                   # projects/…/locations/…/services/femora-llm-staging
+    killswitch_member: str = ""                    # serviceAccount:femora-api-runtime@…
+    killswitch_push_principal: str = ""            # the Pub/Sub push identity allowed to call the kill switch
     trusted_proxy_hops: int = 1                    # Cloud Run's front end adds one X-Forwarded-For hop
     extra: dict = field(default_factory=dict)
 
@@ -45,7 +71,43 @@ class Settings:
             operator_principals=_list("FEMORA_OPERATOR_PRINCIPALS"),
             max_body_bytes=_int("FEMORA_MAX_BODY_BYTES", 16_384),
             rate_limit_per_minute=_int("FEMORA_RATE_LIMIT_PER_MINUTE", 60),
-            # Hard-wired off: the $0 policy forbids hosted inference. Changing this needs a code change and review.
-            hosted_inference_enabled=False,
-            monthly_inference_budget_usd=0,
+            hosted_inference_enabled=_hosted_enabled(env),
+            monthly_inference_budget_usd=_int("FEMORA_MONTHLY_INFERENCE_BUDGET_USD", 0),
+            llm_url=os.environ.get("FEMORA_LLM_URL", "").strip().rstrip("/"),
+            llm_model=os.environ.get("FEMORA_LLM_MODEL", "qwen3-vl:2b-instruct"),
+            google_client_ids=_list("FEMORA_GOOGLE_CLIENT_IDS"),
+            per_user_daily=_int("FEMORA_PER_USER_DAILY", 10),
+            global_daily=_int("FEMORA_GLOBAL_DAILY", 200),
+            per_user_per_minute=_int("FEMORA_PER_USER_PER_MINUTE", 6),
+            max_output_tokens=min(_int("FEMORA_MAX_OUTPUT_TOKENS", 384), 512),
+            llm_timeout_s=min(_int("FEMORA_LLM_TIMEOUT_S", 240), 280),
+            benchmark_daily=_int("FEMORA_BENCHMARK_DAILY", 6),
+            quota_store=os.environ.get("FEMORA_QUOTA_STORE", "memory"),
+            firestore_project=os.environ.get("FEMORA_FIRESTORE_PROJECT", ""),
+            firestore_database=os.environ.get("FEMORA_FIRESTORE_DATABASE", "(default)"),
+            monthly_compute_cap_usd=min(_float("FEMORA_MONTHLY_COMPUTE_CAP_USD", 10.0), 10.0),
+            role=os.environ.get("FEMORA_ROLE", "api"),
+            killswitch_service=os.environ.get("FEMORA_KILLSWITCH_SERVICE", ""),
+            killswitch_member=os.environ.get("FEMORA_KILLSWITCH_MEMBER", ""),
+            killswitch_push_principal=os.environ.get("FEMORA_KILLSWITCH_PUSH_PRINCIPAL", "").lower(),
         )
+
+    @property
+    def cloud_ready(self) -> bool:
+        """Every condition for cloud inference, checked on each request (the kill switch is the first)."""
+        persistent = self.quota_store == "firestore" and bool(self.firestore_project)
+        return (self.hosted_inference_enabled and self.environment != "production" and bool(self.llm_url)
+                and bool(self.google_client_ids) and self.monthly_compute_cap_usd > 0
+                and (persistent or self.environment in ("local", "test")))
+
+
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def _hosted_enabled(env: str) -> bool:
+    """The inference kill switch. Production can't be switched on in this phase, whatever the environment says."""
+    return env != "production" and os.environ.get("FEMORA_HOSTED_INFERENCE", "off").strip().lower() == "on"
