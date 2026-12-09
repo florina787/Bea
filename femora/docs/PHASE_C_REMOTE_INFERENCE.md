@@ -109,7 +109,7 @@ appears, including an allow-list secret or the Secret Manager API.
 | 25–26 | `google_pubsub_topic.budget` + `google_pubsub_topic_iam_member.budget_publisher` | `femora-budget`; only Google's budget service may publish |
 | 27 | `google_service_account_iam_member.pubsub_token_creator` | Pub/Sub's service agent may mint the push identity's OIDC token |
 | 28 | `google_pubsub_subscription.killswitch` | Pushes to `femora-killswitch/v1/killswitch/budget` with an OIDC token; never expires |
-| 29 | `google_billing_budget.inference` | $10/month (variable capped at 10), thresholds 50/90/100% actual and 100% forecast, e-mails to billing admins, all updates to Pub/Sub |
+| 29 | `google_billing_budget.inference` | 10/month **in the billing account's currency** (Google rejects a currency that differs from the account's; for a CAD account that is ≈ 7 USD, stricter) (variable capped at 10), thresholds 50/90/100% actual and 100% forecast, e-mails to billing admins, all updates to Pub/Sub |
 | ~ | `google_cloud_run_v2_service.api["staging"]` (update in place) | Timeout 30 s → 300 s; adds `FEMORA_HOSTED_INFERENCE=off`, `FEMORA_LLM_URL`, `FEMORA_GOOGLE_CLIENT_IDS`, `FEMORA_PER_USER_DAILY=10`, `FEMORA_GLOBAL_DAILY=200`, `FEMORA_PER_USER_PER_MINUTE=6`, `FEMORA_MAX_OUTPUT_TOKENS=384`, `FEMORA_QUOTA_STORE=firestore`, `FEMORA_FIRESTORE_PROJECT`, `FEMORA_MONTHLY_COMPUTE_CAP_USD`. No secret references. |
 
 Preconditions stop the plan if `billing_account_id` or `google_client_id` is missing. The staging API's `allUsers` invoker

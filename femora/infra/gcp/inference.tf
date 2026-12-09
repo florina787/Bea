@@ -210,7 +210,7 @@ resource "google_cloud_run_v2_service" "llm" {
     }
   }
   lifecycle {
-    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels, template[0].revision]
+    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels] # revision: see run.tf
     precondition {
       condition     = var.google_client_id != ""
       error_message = "Set google_client_id (the Sign in with Google OAuth client ID) before enabling inference."
@@ -294,7 +294,7 @@ resource "google_cloud_run_v2_service" "killswitch" {
     }
   }
   lifecycle {
-    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels, template[0].revision]
+    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels] # revision: see run.tf
   }
   depends_on = [google_artifact_registry_repository_iam_member.run_agent_pull]
 }
@@ -365,15 +365,16 @@ resource "google_pubsub_subscription" "killswitch" {
 resource "google_billing_budget" "inference" {
   for_each        = local.inference
   billing_account = var.billing_account_id
-  display_name    = "FEMORA inference ($${var.inference_budget_usd}/month)"
+  display_name    = "FEMORA inference (${var.inference_budget_usd}/month)"
   budget_filter {
     projects        = ["projects/${var.project_number}"]
     calendar_period = "MONTH"
   }
+  # No currency_code: Google requires it to equal the billing account's currency (e.g. CAD) and rejects a mismatch
+  # with "400 invalid argument". Omitted, the amount is in the account's own currency (10 CAD is about 7 USD: stricter).
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.inference_budget_usd)
+      units = tostring(var.inference_budget_usd)
     }
   }
   threshold_rules {

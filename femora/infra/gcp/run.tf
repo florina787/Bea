@@ -96,7 +96,10 @@ resource "google_cloud_run_v2_service" "api" {
 
   # CI deploys new images; Terraform owns everything else.
   lifecycle {
-    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels, template[0].revision]
+    # template[0].revision is NOT ignored: gcloud deploys set an explicit revision name, and re-sending that name with a
+    # changed template fails with "409 Revision ... with different configuration already exists". Unset, Cloud Run
+    # generates a fresh name on each Terraform update.
+    ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels]
   }
   depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull, google_project_iam_member.runtime_firestore]
 }
