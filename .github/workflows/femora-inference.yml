@@ -92,6 +92,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build (fails if any checksum differs from the pins)
         run: docker build -t femora-llm:ci femora/inference
+      - name: CPU smoke test before pushing (model loads, one short synthetic reply)
+        run: |
+          docker run -d --name llm -p 8080:8080 -e PORT=8080 femora-llm:ci
+          for i in $(seq 120); do curl -sf localhost:8080/api/version >/dev/null && break; sleep 2; done
+          curl -sf localhost:8080/api/version
+          # Cloud Run forwards its own Host header; Ollama must accept it (a loopback-only Ollama answers 403).
+          H='Host: femora-llm-staging-000000000000.northamerica-northeast1.run.app'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "$H" localhost:8080/api/version)" = 200 || { echo "::error::Ollama refuses the Cloud Run Host header"; exit 1; }
+          curl -sf -H "$H" localhost:8080/api/chat -d '{"model":"qwen3-vl:2b-instruct","stream":false,"messages":[{"role":"user","content":"Say hello in five words."}],"options":{"num_predict":16}}' | jq -e '.message.content | length > 0'
+          docker logs llm 2>&1 | tail -5
+          docker rm -f llm
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -141,7 +152,13 @@ jobs:
         run: |
           set -e
           U="https://$API_SERVICE-$PROJECT_NUMBER.$REGION.run.app"
-          run() { curl -sf --max-time 290 -X POST "$U/v1/ops/benchmark" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$1" | tee -a bench.jsonl; echo >> bench.jsonl; }
+          run() {
+            code=$(curl -s -o out.json -w '%{http_code}' --max-time 290 -X POST "$U/v1/ops/benchmark" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$1") || code=000
+            if [ "$code" != 200 ]; then   # error bodies carry a code and a message only
+              echo "::error::The API answered $code: $(jq -c '.detail // .' out.json 2>/dev/null || echo 'no body')"; exit 1
+            fi
+            cat out.json | tee -a bench.jsonl; echo >> bench.jsonl
+          }
           run '{"concurrency":1,"prompt":"typical"}'   # cold (the service is scaled to zero beforehand)
           run '{"concurrency":1,"prompt":"typical"}'   # warm
           run '{"concurrency":1,"prompt":"short"}'
