@@ -161,14 +161,14 @@ def test_unrecorded_spend_blocks_new_replies_until_saved():
 
 def test_api_restart_keeps_quota(backend):
     """Two API processes in sequence over the same database: the second refuses what the first used up."""
-    from .test_inference import AUTH, BODY, CLIENT_ID, LEADER, OTHER_LEADER, leader_verifier, ollama
+    from .test_inference import AUTH, BODY, CLIENT_ID, leader_verifier, ollama
     from app.llm import LlmClient
     from app.main import create_app
     import httpx
 
     def app():
         s = Settings(environment="test", hosted_inference_enabled=True, llm_url="http://llm.test", google_client_ids=(CLIENT_ID,),
-                     leader_allowlist=frozenset({LEADER, OTHER_LEADER}), per_user_daily=1)
+                     per_user_daily=1)
         llm = LlmClient("http://llm.test", "m", transport=httpx.MockTransport(ollama(["Fine."])))
         return TestClient(create_app(s, leader_verifier=leader_verifier, llm=llm, quota_store=backend.store()))
 

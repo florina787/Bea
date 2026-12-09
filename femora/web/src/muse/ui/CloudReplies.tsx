@@ -1,5 +1,6 @@
-// Consent and sign-in for FEMORA's private cloud model (Phase C, staging leadership trial). Shown only when a configured
-// staging server says cloud replies are permitted. Nothing is sent until the person signs in with Google AND ticks the
+// Consent and sign-in for FEMORA's private cloud model (Phase C, public staging). Anyone with a Google account can use it,
+// within usage limits; there is no invitation list. Shown only when a configured staging server says cloud replies are
+// permitted. Nothing is sent until the person signs in with Google AND ticks the
 // consent box; either can be undone at any time, and Muse falls back to this device whenever the cloud can't answer.
 import { useEffect, useRef, useState } from "react";
 import { currentUser, onSignInChange, renderSignInButton, signInConfigured, signOut } from "../../lib/googleSignIn";
@@ -19,11 +20,19 @@ export function CloudReplies() {
 
   return (
     <div className="mt-4 rounded-lg border border-line p-3 text-sm" data-testid="cloud-replies">
-      <b>FEMORA private cloud model (leadership trial)</b>
+      <b>FEMORA private cloud model (public preview)</b>
       <p className="mt-1 text-xs text-muted">
-        Qwen3-VL 2B running privately on FEMORA's Google Cloud project in Montréal. It only rephrases Muse's reviewed answer; a sentence
-        with a number that isn't in FEMORA's reviewed knowledge is never shown. Your messages are processed to produce the reply and are not
-        stored or logged by FEMORA. Only invited accounts can use it, with a daily limit.
+        Anyone with a Google account can use it: sign in with Google, then turn it on below. No invitation is needed. Usage is
+        limited to 10 cloud replies per person per day, with a shared daily limit for everyone and a monthly cost cap; when a limit
+        is reached, Muse answers on this device instead.
+      </p>
+      <p className="mt-1 text-xs text-muted" data-testid="cloud-privacy">
+        Qwen3-VL 2B runs privately on FEMORA's Google Cloud project in Montréal, Canada. When it's on, your recent Muse messages are
+        sent there to write the reply; FEMORA does not store them or write them to its logs. Google sign-in tells FEMORA's server your
+        account ID and e-mail so it can check who you are and count your daily replies; FEMORA keeps only an anonymous daily count.
+        The model only rephrases Muse's reviewed answer, and a sentence with a number that isn't in FEMORA's reviewed knowledge is
+        never shown. This is general information, not medical advice. Please don't include names, contact details or medical record
+        numbers.
       </p>
       {!signInConfigured() ? <p className="mt-2 text-xs">Sign-in isn't configured on this build.</p>
         : user ? (

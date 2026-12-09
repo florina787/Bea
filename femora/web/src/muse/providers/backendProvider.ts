@@ -7,7 +7,7 @@
 //      consent to cloud replies (privacy.hostedModel; off by default), re-read each time;
 //   3. `permitted()` is true: a /v1/muse/status checked within the last 5 minutes, strictly validated, with
 //      hosted_request_permitted === true AND hosted_inference_enabled === true (see backendConnection.ts);
-//   4. the person is signed in with Google (`idToken()` returns an unexpired token). The server also checks the allow-list.
+//   4. the person is signed in with Google (`idToken()` returns an unexpired token). The server verifies the token (signature, audience, expiry, verified e-mail) and applies usage limits.
 // Otherwise generate() throws before any network request, and the engine uses the local answer.
 // The reply streams as server-sent events. The server releases a sentence only when every number in it appears in the
 // reviewed knowledge it was given; if not, it sends an error and Muse uses its own grounded answer.

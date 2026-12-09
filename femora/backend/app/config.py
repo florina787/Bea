@@ -1,6 +1,6 @@
 """Settings come only from environment variables. There are no API keys: the backend reaches the private model service
-with a Google-signed service-to-service token, and people sign in with Google. The leadership allow-list arrives as an
-environment variable that Cloud Run fills from Secret Manager; it is never in Git or in Terraform."""
+with a Google-signed service-to-service token, and people sign in with Google. Any Google account with a verified e-mail may use cloud inference, within the per-user,
+global and monthly limits below; there is no invitation list."""
 from __future__ import annotations
 
 import os
@@ -36,9 +36,8 @@ class Settings:
     llm_model: str = "qwen3-vl:2b-instruct"
     llm_runtime: str = "Ollama on Cloud Run (CPU, Montréal)"
     google_client_ids: tuple[str, ...] = ()        # OAuth client ID(s) for "Sign in with Google" (public values)
-    leader_allowlist: frozenset[str] = frozenset()  # verified e-mails allowed to use cloud inference
-    per_user_daily: int = 60
-    global_daily: int = 500
+    per_user_daily: int = 10
+    global_daily: int = 200
     per_user_per_minute: int = 6
     max_output_tokens: int = 384
     llm_timeout_s: int = 240                       # whole reply; Cloud Run's request timeout is 300 s
@@ -77,9 +76,8 @@ class Settings:
             llm_url=os.environ.get("FEMORA_LLM_URL", "").strip().rstrip("/"),
             llm_model=os.environ.get("FEMORA_LLM_MODEL", "qwen3-vl:2b-instruct"),
             google_client_ids=_list("FEMORA_GOOGLE_CLIENT_IDS"),
-            leader_allowlist=frozenset(e.lower() for e in _emails(os.environ.get("FEMORA_LEADER_ALLOWLIST", ""))),
-            per_user_daily=_int("FEMORA_PER_USER_DAILY", 60),
-            global_daily=_int("FEMORA_GLOBAL_DAILY", 500),
+            per_user_daily=_int("FEMORA_PER_USER_DAILY", 10),
+            global_daily=_int("FEMORA_GLOBAL_DAILY", 200),
             per_user_per_minute=_int("FEMORA_PER_USER_PER_MINUTE", 6),
             max_output_tokens=min(_int("FEMORA_MAX_OUTPUT_TOKENS", 384), 512),
             llm_timeout_s=min(_int("FEMORA_LLM_TIMEOUT_S", 240), 280),
@@ -99,7 +97,7 @@ class Settings:
         """Every condition for cloud inference, checked on each request (the kill switch is the first)."""
         persistent = self.quota_store == "firestore" and bool(self.firestore_project)
         return (self.hosted_inference_enabled and self.environment != "production" and bool(self.llm_url)
-                and bool(self.google_client_ids) and bool(self.leader_allowlist) and self.monthly_compute_cap_usd > 0
+                and bool(self.google_client_ids) and self.monthly_compute_cap_usd > 0
                 and (persistent or self.environment in ("local", "test")))
 
 
@@ -108,10 +106,6 @@ def _float(name: str, default: float) -> float:
         return float(os.environ.get(name, default))
     except ValueError:
         return default
-
-
-def _emails(raw: str) -> list[str]:
-    return [x.strip() for x in raw.replace(",", "\n").splitlines() if "@" in x.strip()]
 
 
 def _hosted_enabled(env: str) -> bool:

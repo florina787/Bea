@@ -13,8 +13,7 @@ ALLOWED_RESOURCES = {
 }
 # Phase C (reviewed in docs/PHASE_C_REMOTE_INFERENCE.md): allowed in inference.tf only, and only behind enable_inference.
 PHASE_C_RESOURCES = {
-    "google_storage_bucket", "google_project_iam_custom_role", "google_secret_manager_secret",
-    "google_secret_manager_secret_iam_member", "google_pubsub_topic", "google_pubsub_topic_iam_member",
+    "google_storage_bucket", "google_project_iam_custom_role", "google_pubsub_topic", "google_pubsub_topic_iam_member",
     "google_pubsub_subscription", "google_billing_budget", "google_firestore_database", "google_firestore_field",
     "google_project_iam_member",
 }
@@ -82,8 +81,8 @@ def test_registry_cleanup_keeps_storage_in_free_tier():
 def test_no_secrets_or_hosted_inference_config():
     for marker in ("HF_TOKEN", "API_KEY", "password", "private_key", "HOSTED_INFERENCE_ENABLED", "secret_data"):
         assert marker.lower() not in ALL.lower(), marker
-    # The only secret reference is the allow-list, read by the staging API.
-    assert ALL.count("secret_key_ref") == 1 and "leader_allowlist" in TF["run.tf"]
+    # Public access: no allow-list, no Secret Manager, no secret references at all.
+    assert "secret_key_ref" not in ALL and "allowlist" not in ALL.lower() and "secretmanager" not in ALL
 
 
 def test_apis_are_not_disabled_on_destroy():

@@ -10,7 +10,9 @@
     "test": "vitest run",
     "preview": "vite preview",
     "eval": "vitest run src/__tests__/muse-eval.test.ts",
-    "check:dist": "node scripts/check-dist.mjs"
+    "check:dist": "node scripts/check-dist.mjs",
+    "public:config": "node scripts/public-config.mjs",
+    "check:public": "node scripts/public-config.mjs --verify"
   },
   "dependencies": {
     "lucide-react": "^1.60.0",

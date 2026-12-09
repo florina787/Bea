@@ -1,4 +1,4 @@
-"""Cloud inference: kill switch, sign-in, allow-list, limits, streaming, number check, metadata-only logs, operator
+"""Cloud inference: kill switch, public Google sign-in, limits, streaming, number check, metadata-only logs, operator
 benchmark and the budget kill switch. The model is a mock Ollama (httpx.MockTransport); no network is used."""
 from __future__ import annotations
 
@@ -59,8 +59,7 @@ def ollama(chunks: list[str], status: int = 200, done: bool = True, calls: list 
 
 def app_with(handler, **kw) -> TestClient:
     base = dict(environment="test", version="t1", auth_audiences=(AUD,), operator_principals=(OPERATOR,),
-                hosted_inference_enabled=True, llm_url="http://llm.test", google_client_ids=(CLIENT_ID,),
-                leader_allowlist=frozenset({LEADER, OTHER_LEADER}))
+                hosted_inference_enabled=True, llm_url="http://llm.test", google_client_ids=(CLIENT_ID,))
     base.update(kw)
     llm = LlmClient("http://llm.test", "qwen3-vl:2b-instruct", transport=httpx.MockTransport(handler), backoff=(0, 0))
     return TestClient(create_app(Settings(**base), verifier=fake_verifier, leader_verifier=leader_verifier, llm=llm))
@@ -177,17 +176,41 @@ def test_status_when_on():
     ({}, 401, "SIGN_IN_REQUIRED"),
     ({"Authorization": "Bearer forged-token-forged-token"}, 401, "SIGN_IN_INVALID"),
     ({"Authorization": "Bearer tok-unverified-google-id-tok"}, 403, "EMAIL_NOT_VERIFIED"),
-    ({"Authorization": "Bearer tok-stranger-google-id-token"}, 403, "NOT_ON_ALLOWLIST"),
+    ({"Authorization": "Bearer short"}, 401, "SIGN_IN_REQUIRED"),
+    ({"Authorization": "Basic dXNlcjpwYXNzd29yZC1wYXNzd29yZA=="}, 401, "SIGN_IN_REQUIRED"),
 ])
-def test_sign_in_and_allow_list_are_required(headers, status, code):
+def test_sign_in_is_required(headers, status, code):
     calls: list = []
     r = app_with(ollama(["Hi."], calls=calls)).post("/v1/muse/respond", json=BODY, headers=headers)
     assert r.status_code == status and r.json()["error"]["code"] == code
     assert calls == []
 
 
+def test_any_verified_google_user_gets_a_reply_without_invitation():
+    """Public access: an account nobody listed anywhere (the former allow-list would have refused it) gets a reply."""
+    calls: list = []
+    stranger = {**AUTH, "Authorization": "Bearer tok-stranger-google-id-token"}
+    r = app_with(ollama(["Hot flushes are common: about 75% of people get them."], calls=calls)).post(
+        "/v1/muse/respond", json=BODY, headers=stranger)
+    assert r.status_code == 200
+    ev = events(r.text)
+    assert ev[-1][0] == "done" and "75%" in "".join(d["text"] for k, d in ev if k == "delta")
+    assert len(calls) == 1
+
+
+def test_default_limits_are_ten_per_user_and_two_hundred_overall():
+    s = Settings(environment="test")
+    assert (s.per_user_daily, s.global_daily) == (10, 200)
+    assert s.max_body_bytes == 16384 and s.monthly_compute_cap_usd <= 10
+    c = app_with(ollama(["Fine."]), per_user_per_minute=100)   # isolate the daily limit from the 6-per-minute limit
+    for _ in range(10):
+        assert c.post("/v1/muse/respond", json=BODY, headers=AUTH).status_code == 200
+    r = c.post("/v1/muse/respond", json=BODY, headers=AUTH)
+    assert r.status_code == 429 and r.json()["error"]["code"] == "USER_DAILY_LIMIT"
+
+
 def test_sign_in_not_configured_fails_closed():
-    r = app_with(ollama(["Hi."]), leader_allowlist=frozenset({LEADER}), google_client_ids=()).post("/v1/muse/respond", json=BODY, headers=AUTH)
+    r = app_with(ollama(["Hi."]), google_client_ids=()).post("/v1/muse/respond", json=BODY, headers=AUTH)
     assert r.status_code == 503   # cloud_ready is false without a client id
 
 
@@ -215,7 +238,8 @@ def test_ungrounded_number_stops_the_reply_and_falls_back():
     ev = events(c.post("/v1/muse/respond", json=BODY, headers=AUTH).text)
     assert [k for k, _ in ev] == ["meta", "delta", "error"]
     assert ev[-1][1] == {**ev[-1][1], "code": "NUMBER_NOT_IN_EVIDENCE", "fallback": "local"}
-    assert "93" not in json.dumps(ev)
+    # The ungrounded number never reaches the browser (checked on delivered text: the random request id may contain "93").
+    assert "93" not in json.dumps([d for k, d in ev if k != "meta"])
 
 
 def test_model_errors_fall_back_and_release_the_slot():

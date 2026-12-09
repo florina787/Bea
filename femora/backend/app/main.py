@@ -14,7 +14,7 @@ import httpx
 
 from . import killswitch, logging_setup
 from .config import Settings
-from .leaders import google_id_token_verifier, leader_dependency
+from .leaders import google_id_token_verifier, google_user_dependency
 import os
 
 from .quota import FirestoreQuotaStore, MemoryQuotaStore, Quotas
@@ -55,7 +55,7 @@ def create_app(settings: Settings | None = None, verifier=google_verifier, leade
         quotas = Quotas(quota_store or _quota_store(settings), settings.per_user_per_minute, settings.per_user_daily,
                         settings.global_daily, settings.monthly_compute_cap_usd, settings.usd_per_second)
         app.state.quotas = quotas
-        app.include_router(muse.build(settings, leader_dependency(settings, leader_verifier), quotas, llm, log))
+        app.include_router(muse.build(settings, google_user_dependency(settings, leader_verifier), quotas, llm, log))
         app.include_router(population.router)
         app.include_router(ops.build(operator_dependency(settings, verifier), llm, settings.benchmark_daily, log, quotas))
 

@@ -4,6 +4,10 @@ Everything below ran in a development container: the real `femora-llm` image (bu
 checksums) and the real FEMORA backend, connected over localhost. **Nothing ran in Google Cloud.** Only Google's ID-token
 signature check was replaced with synthetic tokens, because no OAuth client exists yet. All prompts are synthetic.
 
+> **2026-12-09: this run predates public access.** The allow-list rows below (`NOT_ON_ALLOWLIST`) describe the code at that
+> time. The allow-list has since been removed: any verified Google account is accepted, within the usage limits. Current
+> evidence: `PHASE_C_REMOTE_INFERENCE.md` §10.
+
 Machine: 4 vCPU, 15.7 GiB, no GPU. Cloud Run will have **8 vCPU / 16 GiB**, so these are conservative figures. The real
 Cloud Run numbers come from the `benchmark` action of `FEMORA inference (GCP)` after deployment.
 

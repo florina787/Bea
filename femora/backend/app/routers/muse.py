@@ -2,7 +2,8 @@
 
 /v1/muse/status is public and carries no personal data. /v1/muse/respond streams a reply from the private model only
 when every condition holds, in this order: the kill switch (FEMORA_HOSTED_INFERENCE=on, never in production), the
-configuration, a verified Google sign-in on the allow-list, and the usage limits. Otherwise it answers with a
+configuration, a verified Google sign-in (any Google account with a verified e-mail; there is no allow-list), and the
+usage limits. Otherwise it answers with a
 structured error and Muse uses its on-device or local engine. Conversation text is never stored or logged: logs carry
 the request id, status, timings, token counts and a per-instance salted hash of the user id."""
 from __future__ import annotations
@@ -43,11 +44,11 @@ def status_for(settings: Settings) -> InferenceStatus:
     return InferenceStatus(mode="cloud", hosted_inference_enabled=True, hosted_request_permitted=True,
                            local_fallback_recommended=False, sign_in_required=True, cloud_model=settings.llm_model,
                            cloud_runtime=settings.llm_runtime,
-                           reason="Signed-in FEMORA leaders on the allow-list may use the private cloud model. "
+                           reason="Anyone signed in with Google may use the private cloud model, within daily usage limits. "
                                   "Muse falls back to this device if it is unavailable.")
 
 
-def build(settings: Settings, require_leader, quotas: Quotas, llm: LlmClient | None, log: logging.Logger) -> APIRouter:
+def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | None, log: logging.Logger) -> APIRouter:
     router = APIRouter(prefix="/v1/muse")
     pending: set[asyncio.Task] = set()
 
@@ -67,10 +68,10 @@ def build(settings: Settings, require_leader, quotas: Quotas, llm: LlmClient | N
         if not settings.cloud_ready or llm is None:
             del body
             return _fallback(503, DISABLED["code"], DISABLED["message"], rid)
-        leader = require_leader(request)          # raises 401/403/503 before any model work
-        denied = await quotas.acquire(leader.sub)
+        user = require_user(request)          # raises 401/403/503 before any model work
+        denied = await quotas.acquire(user.sub)
         if denied:
-            log.info("inference", extra={"event": "inference_denied", "request_id": rid, "code": denied.code, "user_bucket": leader.bucket})
+            log.info("inference", extra={"event": "inference_denied", "request_id": rid, "code": denied.code, "user_bucket": user.bucket})
             return _fallback(503 if denied.code == "QUOTA_UNAVAILABLE" else 429, denied.code, denied.message, rid, denied.retry_after)
         allowed = allowed_numbers(body)
         messages = messages_for(body)
@@ -105,8 +106,8 @@ def build(settings: Settings, require_leader, quotas: Quotas, llm: LlmClient | N
                 yield _sse("error", {"code": e.code, "message": "The cloud model couldn't answer. Muse will answer on this device.", "fallback": "local"})
             finally:
                 charge(time.monotonic() - started)
-                quotas.release(leader.sub)
-                log.info("inference", extra={"event": "inference", "request_id": rid, "code": outcome, "user_bucket": leader.bucket,
+                quotas.release(user.sub)
+                log.info("inference", extra={"event": "inference", "request_id": rid, "code": outcome, "user_bucket": user.bucket,
                                              "sentences": gate.released, "chars_out": chars, **{k: v for k, v in stats.public().items() if k != "done_reason"}})
 
         return StreamingResponse(stream(), media_type="text/event-stream", headers=SSE_HEADERS)

@@ -38,7 +38,7 @@ function fakeStaging(opts: { status?: unknown; health?: unknown } = {}) {
 }
 const instant = () => Promise.resolve();
 /** A synthetic, unsigned Google-shaped ID token in this tab's session (the server, mocked here, would verify it). */
-const TEST_TOKEN = `h.${btoa(JSON.stringify({ email: "leader@example.com", exp: Math.floor(Date.now() / 1000) + 3600 }))}.s`;
+const TEST_TOKEN = `h.${btoa(JSON.stringify({ email: "anyone@example.com", exp: Math.floor(Date.now() / 1000) + 3600 }))}.s`;
 const signIn = () => sessionStorage.setItem("femora.google.idtoken", TEST_TOKEN);
 
 /** Asserts that no request carried content: GET only, no body, no marker anywhere, no cookies. */

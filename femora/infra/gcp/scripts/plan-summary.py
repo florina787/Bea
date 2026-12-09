@@ -4,15 +4,14 @@ import json
 import re
 import sys
 
-EXPECTED_CREATE = re.compile(r"^(google_project_service\.inference_apis\[.+\]|google_firestore_database\.default\[\"staging\"\]"
-    r"|google_firestore_field\.quota_ttl\[.+\]|google_project_iam_member\.runtime_firestore\[\"staging\"\]"
+EXPECTED_CREATE = re.compile(r"^(google_project_service\.inference_apis\[\"(pubsub|billingbudgets|firestore)\.googleapis\.com\"\]|google_firestore_database\.default\[\"staging\"\]"
+    r"|google_firestore_field\.quota_ttl\[\"inference_(quota|spend)\"\]|google_project_iam_member\.runtime_firestore\[\"staging\"\]"
     r"|google_storage_bucket\.tfstate\[\"staging\"\]|google_artifact_registry_repository\.llm\[\"staging\"\]"
     r"|google_artifact_registry_repository_iam_member\.llm_(deployer_push|run_agent_pull)\[\"staging\"\]"
     r"|google_service_account\.(llm_runtime|killswitch|killswitch_push)\[\"staging\"\]"
-    r"|google_project_iam_custom_role\.killswitch\[\"staging\"\]|google_service_account_iam_member\.deployer_acts_as\[.+\]"
+    r"|google_project_iam_custom_role\.killswitch\[\"staging\"\]|google_service_account_iam_member\.deployer_acts_as\[\"(llm|killswitch)\"\]"
     r"|google_cloud_run_v2_service\.(llm|killswitch)\[\"staging\"\]"
     r"|google_cloud_run_v2_service_iam_member\.(llm_invoker_api|llm_killswitch|llm_deployer|killswitch_push_invoker|killswitch_deployer)\[\"staging\"\]"
-    r"|google_secret_manager_secret\.leader_allowlist\[\"staging\"\]|google_secret_manager_secret_iam_member\.allowlist_reader\[\"staging\"\]"
     r"|google_pubsub_topic\.budget\[\"staging\"\]|google_pubsub_topic_iam_member\.budget_publisher\[\"staging\"\]"
     r"|google_service_account_iam_member\.pubsub_token_creator\[\"staging\"\]|google_pubsub_subscription\.killswitch\[\"staging\"\]"
     r"|google_billing_budget\.inference\[\"staging\"\])$")

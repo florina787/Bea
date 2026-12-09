@@ -10,9 +10,6 @@ mock_provider "google" {
   mock_resource "google_project_iam_custom_role" {
     defaults = { id = "projects/femora-516922/roles/femoraKillSwitch" }
   }
-  mock_resource "google_secret_manager_secret" {
-    defaults = { id = "projects/femora-516922/secrets/femora-leader-allowlist" }
-  }
   mock_resource "google_pubsub_topic" {
     defaults = { id = "projects/femora-516922/topics/femora-budget" }
   }
@@ -77,6 +74,14 @@ run "enabled_plan_matches_the_approved_design" {
   assert {
     condition     = google_pubsub_subscription.killswitch["staging"].push_config[0].push_endpoint == "https://femora-killswitch-191446371903.northamerica-northeast1.run.app/v1/killswitch/budget"
     error_message = "Budget notifications go to the kill switch."
+  }
+  assert {
+    condition     = one([for e in google_cloud_run_v2_service.api["staging"].template[0].containers[0].env : e.value if e.name == "FEMORA_PER_USER_DAILY"]) == "10" && one([for e in google_cloud_run_v2_service.api["staging"].template[0].containers[0].env : e.value if e.name == "FEMORA_GLOBAL_DAILY"]) == "200"
+    error_message = "Public access limits: 10 replies per person and 200 overall per day."
+  }
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api["staging"].template[0].containers[0].env : e if e.name == "FEMORA_LEADER_ALLOWLIST"]) == 0
+    error_message = "There is no allow-list in public access."
   }
 }
 

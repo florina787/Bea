@@ -61,8 +61,8 @@ resource "google_cloud_run_v2_service" "api" {
           FEMORA_LLM_URL                      = local.llm_url
           FEMORA_GOOGLE_CLIENT_IDS            = var.google_client_id
           FEMORA_MONTHLY_INFERENCE_BUDGET_USD = tostring(var.inference_budget_usd)
-          FEMORA_PER_USER_DAILY               = "60"
-          FEMORA_GLOBAL_DAILY                 = "500"
+          FEMORA_PER_USER_DAILY               = "10"
+          FEMORA_GLOBAL_DAILY                 = "200"
           FEMORA_PER_USER_PER_MINUTE          = "6"
           FEMORA_MAX_OUTPUT_TOKENS            = "384"
           FEMORA_QUOTA_STORE                  = "firestore"
@@ -72,18 +72,6 @@ resource "google_cloud_run_v2_service" "api" {
         content {
           name  = env.key
           value = env.value
-        }
-      }
-      dynamic "env" {
-        for_each = each.key == "staging" && var.enable_inference ? ["allowlist"] : []
-        content {
-          name = "FEMORA_LEADER_ALLOWLIST"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.leader_allowlist["staging"].secret_id
-              version = "latest"
-            }
-          }
         }
       }
       startup_probe {
@@ -110,7 +98,7 @@ resource "google_cloud_run_v2_service" "api" {
   lifecycle {
     ignore_changes = [template[0].containers[0].image, client, client_version, template[0].labels, template[0].revision]
   }
-  depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull, google_secret_manager_secret_iam_member.allowlist_reader, google_project_iam_member.runtime_firestore]
+  depends_on = [google_project_service.apis, google_artifact_registry_repository_iam_member.run_agent_pull, google_project_iam_member.runtime_firestore]
 }
 
 # The deployer may roll out new revisions of these services only (not create others, not change IAM).

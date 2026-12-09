@@ -91,7 +91,7 @@ ks_app = create_app(Settings(environment="staging", role="killswitch", auth_audi
                              killswitch_member=MEMBER, killswitch_push_principal=PUSH),
                     verifier=verifier, killswitch_token=lambda: "access-token")
 api_app = create_app(Settings(environment="test", hosted_inference_enabled=True, llm_url="http://127.0.0.1:8702",
-                              google_client_ids=("c.apps.googleusercontent.com",), leader_allowlist=frozenset({"leader@example.com"})),
+                              google_client_ids=("c.apps.googleusercontent.com",)),
                      leader_verifier=lambda t, a: {"sub": "1", "email": "leader@example.com", "email_verified": True})
 
 

@@ -6,7 +6,8 @@
 #  femora-killswitch    private Cloud Run service (the backend image, FEMORA_ROLE=killswitch). The $10 budget publishes to
 #                       Pub/Sub, which pushes to it; it removes femora-api-runtime's invoker binding on femora-llm-staging.
 #  tfstate bucket       remote Terraform state (versioned, Montréal, public access prevented).
-#  allow-list secret    e-mails allowed to use cloud inference; the value is added in the Console, never in Git.
+#  Firestore            persistent daily usage counters and the monthly compute meter (no conversation content).
+#  Public access: anyone with a verified Google account may sign in; there is no allow-list and no Secret Manager.
 locals {
   inference      = var.enable_inference ? { staging = true } : {}
   llm_name       = "femora-llm-staging"
@@ -17,7 +18,7 @@ locals {
 }
 
 resource "google_project_service" "inference_apis" {
-  for_each           = var.enable_inference ? toset(["secretmanager.googleapis.com", "pubsub.googleapis.com", "billingbudgets.googleapis.com", "firestore.googleapis.com"]) : toset([])
+  for_each           = var.enable_inference ? toset(["pubsub.googleapis.com", "billingbudgets.googleapis.com", "firestore.googleapis.com"]) : toset([])
   service            = each.value
   disable_on_destroy = false
 }
@@ -312,27 +313,6 @@ resource "google_cloud_run_v2_service_iam_member" "killswitch_deployer" {
   location = var.region
   role     = "roles/run.developer"
   member   = "serviceAccount:${google_service_account.deployer.email}"
-}
-
-# ---------- allow-list (value added by the owner in the Console) ----------
-resource "google_secret_manager_secret" "leader_allowlist" {
-  for_each  = local.inference
-  secret_id = "femora-leader-allowlist"
-  replication {
-    user_managed {
-      replicas {
-        location = var.region
-      }
-    }
-  }
-  depends_on = [google_project_service.inference_apis]
-}
-
-resource "google_secret_manager_secret_iam_member" "allowlist_reader" {
-  for_each  = local.inference
-  secret_id = google_secret_manager_secret.leader_allowlist["staging"].id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = local.runtime_member
 }
 
 # ---------- budget → Pub/Sub → kill switch ----------

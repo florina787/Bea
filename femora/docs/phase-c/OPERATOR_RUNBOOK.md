@@ -28,7 +28,7 @@ bash ~/Bea/femora/infra/gcp/scripts/agent-access.sh grant 72
 bash ~/Bea/femora/infra/gcp/scripts/inspect-readonly.sh
 ```
 
-Paste the output. It lists services, settings, IAM members, API names, secret NAMES and bucket names.
+Paste the output. It lists services, settings, IAM members, API names, secret NAMES and bucket names. (Public access creates no secrets.)
 
 ## 4. Back up the state
 
@@ -41,13 +41,21 @@ Also download that file (Cloud Shell menu → Download) so a copy exists outside
 
 ## 5. Plan (applies nothing)
 
-Before the first plan, create the OAuth client ($0). In the Console, go to APIs & Services → Credentials → OAuth client
-ID → Web application, with these JavaScript origins:
-- `https://florina787.github.io`
-- `http://localhost:5174`
-- `http://127.0.0.1:5174`
+Before the first plan, create the OAuth client ($0) in the Console, Google Auth Platform:
 
-Put the consent screen in **Testing** mode and add the leaders as test users. Then create `terraform.tfvars` (git-ignored;
+1. **Clients → Create client → Web application**, with these Authorized JavaScript origins (no redirect URIs):
+   - `https://florina787.github.io`
+   - `http://localhost:5174`
+   - `http://127.0.0.1:5174`
+2. **Branding:** app name, support e-mail, homepage `https://florina787.github.io/Bea/`, privacy policy URL, authorized
+   domain `florina787.github.io`.
+3. **Data access:** `openid`, `email`, `profile` only.
+4. **Audience: Production** (public access: anyone with a Google account can sign in; there are no test users and no
+   allow-list). Publish only when you are ready for public use; until then leave it in Testing.
+
+The client ID is a public identifier. Never copy or share the client **secret**: FEMORA doesn't use it.
+
+Then create `terraform.tfvars` (git-ignored;
 never commit it):
 
 ```bash
@@ -73,7 +81,7 @@ The script:
 2. writes the plan file to `~/femora-plans/` (mode 600, outside the repository);
 3. prints every resource with its action. For updates it prints the **names** of changed attributes, never their values.
 
-Expected: **32 to add, 1 to change, 0 to destroy**. The only change is `google_cloud_run_v2_service.api["staging"]`.
+Expected: **29 to add, 1 to change, 0 to destroy** (counted from the configuration; confirm against this real plan). The only change is `google_cloud_run_v2_service.api["staging"]`.
 The script refuses (exit 1) if anything would be destroyed or replaced, or if anything outside the approved list changes.
 
 Paste the summary. Do not paste the `.tfplan`, `.json` or `.log` files: they can contain state values.
@@ -86,5 +94,6 @@ Apply the **exact reviewed plan file**, nothing else:
 cd ~/Bea/femora/infra/gcp && terraform apply ~/femora-plans/phase-c.<timestamp>.tfplan
 ```
 
-Then continue with `PHASE_C_REMOTE_INFERENCE.md` §7 (allow-list secret value, deploy, benchmark, browser test).
+Then continue with `PHASE_C_REMOTE_INFERENCE.md` §7 (deploy, benchmark, switch on, public website variables, browser test
+from another computer). There is no allow-list secret to fill in.
 Rollback: §8.
