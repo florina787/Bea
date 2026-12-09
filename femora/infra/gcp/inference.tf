@@ -171,7 +171,10 @@ resource "google_cloud_run_v2_service" "llm" {
   location            = var.region
   ingress             = "INGRESS_TRAFFIC_ALL" # reachable only with an invoker identity; no public binding exists
   deletion_protection = false
-  labels              = { app = "femora", env = "staging", part = "inference" }
+  # The API signs its ID tokens for local.llm_url (the deterministic URL), which Cloud Run does not accept as an
+  # audience by default: without this every call is refused with 403 before it reaches the model.
+  custom_audiences = [local.llm_url]
+  labels           = { app = "femora", env = "staging", part = "inference" }
 
   template {
     service_account                  = google_service_account.llm_runtime["staging"].email
@@ -250,7 +253,9 @@ resource "google_cloud_run_v2_service" "killswitch" {
   location            = var.region
   ingress             = "INGRESS_TRAFFIC_ALL" # Pub/Sub push needs a reachable URL; only the push identity may invoke
   deletion_protection = false
-  labels              = { app = "femora", env = "staging", part = "killswitch" }
+  # Pub/Sub signs its push tokens for local.killswitch_url (see the subscription); accept that audience.
+  custom_audiences = [local.killswitch_url]
+  labels           = { app = "femora", env = "staging", part = "killswitch" }
 
   template {
     service_account                  = google_service_account.killswitch["staging"].email

@@ -64,3 +64,10 @@ def test_allow_list_secret_is_no_longer_expected(tmp_path):
                   'google_project_service.inference_apis["secretmanager.googleapis.com"]']:
         code, out = run(tmp_path, OK + [(extra, ["create"], None, {})])
         assert code == 1 and "REFUSED" in out, extra
+
+
+def test_audience_fix_changes_only_the_two_private_services(tmp_path):
+    fix = [(f'google_cloud_run_v2_service.{n}["staging"]', ["update"], {"custom_audiences": None}, {"custom_audiences": ["u"]})
+           for n in ("llm", "killswitch")]
+    code, out = run(tmp_path, fix)
+    assert code == 0 and "0 to add, 2 to change, 0 to destroy" in out and "custom_audiences" in out

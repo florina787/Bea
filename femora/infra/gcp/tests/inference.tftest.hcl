@@ -72,6 +72,14 @@ run "enabled_plan_matches_the_approved_design" {
     error_message = "The manual kill switch defaults to off."
   }
   assert {
+    condition     = contains(google_cloud_run_v2_service.llm["staging"].custom_audiences, one([for e in google_cloud_run_v2_service.api["staging"].template[0].containers[0].env : e.value if e.name == "FEMORA_LLM_URL"]))
+    error_message = "The model service must accept tokens signed for the URL the API calls (else every call gets 403)."
+  }
+  assert {
+    condition     = contains(google_cloud_run_v2_service.killswitch["staging"].custom_audiences, google_pubsub_subscription.killswitch["staging"].push_config[0].oidc_token[0].audience)
+    error_message = "The kill switch must accept tokens signed for the push subscription's audience (else budget alerts get 403)."
+  }
+  assert {
     condition     = google_pubsub_subscription.killswitch["staging"].push_config[0].push_endpoint == "https://femora-killswitch-191446371903.northamerica-northeast1.run.app/v1/killswitch/budget"
     error_message = "Budget notifications go to the kill switch."
   }

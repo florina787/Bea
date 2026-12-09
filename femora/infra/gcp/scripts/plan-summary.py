@@ -15,7 +15,8 @@ EXPECTED_CREATE = re.compile(r"^(google_project_service\.inference_apis\[\"(pubs
     r"|google_pubsub_topic\.budget\[\"staging\"\]|google_pubsub_topic_iam_member\.budget_publisher\[\"staging\"\]"
     r"|google_service_account_iam_member\.pubsub_token_creator\[\"staging\"\]|google_pubsub_subscription\.killswitch\[\"staging\"\]"
     r"|google_billing_budget\.inference\[\"staging\"\])$")
-EXPECTED_UPDATE = {'google_cloud_run_v2_service.api["staging"]'}
+EXPECTED_UPDATE = {'google_cloud_run_v2_service.api["staging"]',
+                   'google_cloud_run_v2_service.llm["staging"]', 'google_cloud_run_v2_service.killswitch["staging"]'}
 
 plan = json.load(open(sys.argv[1]))
 rows, bad = [], []

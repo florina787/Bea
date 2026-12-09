@@ -149,6 +149,11 @@ jobs:
           { echo '### femora-llm benchmark'; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           FIRST=$(jq '.[1].results[0].first_token_ms' bench.json); TOTAL=$(jq '.[1].results[0].total_ms' bench.json)
           echo "warm first token: ${FIRST} ms, typical reply: ${TOTAL} ms"
+          FAILED=$(jq '[.[].results[] | select(.ok != true)] | length' bench.json)
+          if [ "$FAILED" != 0 ] || [ "$FIRST" = null ] || [ "$TOTAL" = null ]; then
+            echo "::error::${FAILED} benchmark call(s) failed or returned no timings; see the summary. Nothing was measured."
+            exit 1
+          fi
           if [ "$(jq -n "$FIRST > 8000 or $TOTAL > 30000")" = true ]; then
             echo "::error::CPU is too slow (gate: first token ≤ 8 s, typical reply ≤ 30 s). Stop and report GPU options; nothing is provisioned automatically."
             exit 1
