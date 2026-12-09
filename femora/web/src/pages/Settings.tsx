@@ -7,7 +7,7 @@ import { usePersistent } from "../lib/usePersistent";
 import { Badge, Button, Card, Field, Notice, PageHeader, inputCls } from "../components/ui";
 import { CATEGORY_LABEL, type NotifCategory } from "../modules/notifications/engine";
 import { REGIONS } from "../modules/nutrition/foods";
-import { DEFAULT_LLAMA, llamaProvider, testLlama, type LlamaConfig } from "../modules/conversation/llamaProvider";
+import { DEFAULT_LLAMA, configProblem, configUsable, listLocalModels, llamaProvider, type LlamaConfig } from "../modules/conversation/llamaProvider";
 import { setProvider } from "../modules/conversation/router";
 import { scriptedProvider } from "../modules/conversation/scriptedProvider";
 import { useBackendStatus } from "../muse/ui/useBackendStatus";
@@ -24,7 +24,18 @@ export function Settings() {
   const [llama, setLlama] = usePersistent<LlamaConfig>("llama", () => DEFAULT_LLAMA);
   const [status, setStatus] = useState<string | null>(null);
   const [perm, setPerm] = useState(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
-  useEffect(() => { setProvider(llama.enabled ? llamaProvider(llama) : scriptedProvider); }, [llama]);
+  useEffect(() => { setProvider(llama.enabled && configUsable(llama) ? llamaProvider(llama) : scriptedProvider); }, [llama]);
+  const problem = configProblem(llama);
+  const model = (llama.model ?? "").trim();
+  async function testServer() {
+    if (problem) { setStatus(`Not tested: ${problem}`); return; }
+    setStatus("Testing…");
+    try {
+      const ids = await listLocalModels(llama.url);
+      if (model && !ids.includes(model)) { setStatus(`Not ready: the server answered but doesn't list "${model}". It lists: ${ids.join(", ") || "no models"}.`); setLlama({ ...llama, enabled: false }); return; }
+      setStatus(`Connected: ${model || ids.join(", ") || "server answered"}`);
+    } catch (e) { setStatus(`Not reachable: ${(e as Error).message}`); setLlama({ ...llama, enabled: false }); }
+  }
   const cat = (c: NotifCategory, patch: Partial<typeof app.prefs.categories.health>) => app.setPrefs({ ...app.prefs, categories: { ...app.prefs.categories, [c]: { ...app.prefs.categories[c], ...patch } } });
 
   return (
@@ -69,14 +80,16 @@ export function Settings() {
       </Card>
 
       <Card title="Muse model">
-        <p className="text-sm text-muted">Muse works offline with its own reviewed responses. For open conversation, connect a model running on your own computer with <b>llama.cpp</b> (e.g. <code>llama-server -m model.gguf --port 8080</code>). Your conversations go only to that server.</p>
+        <p className="text-sm text-muted">Muse works offline with its own reviewed responses. For open conversation, connect a model running on your own computer: <b>llama.cpp</b> (e.g. <code>llama-server -m model.gguf --port 8080</code>, leave the model empty) or <b>Ollama</b> (address <code>http://localhost:11434</code>, model e.g. <code>qwen3-vl:2b-instruct</code>). Your conversations go only to that server, on this computer.</p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="llama.cpp server URL"><input className={inputCls + " !w-72"} value={llama.url} onChange={(e) => setLlama({ ...llama, url: e.target.value, enabled: false })} /></Field>
-          <Button onClick={async () => { setStatus("Testing…"); try { const m = await testLlama(llama.url); setStatus(`Connected: ${m}`); } catch (e) { setStatus(`Not reachable: ${(e as Error).message}`); setLlama({ ...llama, enabled: false }); } }}>Test connection</Button>
-          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={llama.enabled} disabled={!status?.startsWith("Connected") && !llama.enabled} onChange={(e) => setLlama({ ...llama, enabled: e.target.checked })} /> Use this model</label>
+          <Field label="Model server URL"><input aria-label="Model server URL" className={inputCls + " !w-72"} value={llama.url} onChange={(e) => { setStatus(null); setLlama({ ...llama, url: e.target.value, enabled: false }); }} /></Field>
+          <Field label="Model name (optional)"><input aria-label="Model name" placeholder="e.g. qwen3-vl:2b-instruct" className={inputCls + " !w-60"} value={llama.model ?? ""} onChange={(e) => { setStatus(null); setLlama({ ...llama, model: e.target.value, enabled: false }); }} /></Field>
+          <Button onClick={testServer}>Test connection</Button>
+          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" aria-label="Use this model" checked={llama.enabled} disabled={!!problem || (!status?.startsWith("Connected") && !llama.enabled)} onChange={(e) => setLlama({ ...llama, enabled: e.target.checked })} /> Use this model</label>
         </div>
+        {problem && <p className="mt-2 text-sm text-danger" role="alert">{problem}</p>}
         {status && <p className="mt-2 text-sm" role="status">{status}</p>}
-        <p className="mt-2 text-xs text-muted">Safety rules, reminders and all numbers stay deterministic; the model only writes conversation. If the server stops, Muse falls back to offline mode.</p>
+        <p className="mt-2 text-xs text-muted">Safety rules, reminders and all numbers stay deterministic; the model only writes conversation. If the server stops or times out, Muse falls back to offline mode; each reply's details show which one answered. The server must allow this page's address: Ollama accepts pages on <code>localhost</code> by default, but a published website may be blocked by the server or the browser.</p>
         <StagingServer />
       </Card>
 
