@@ -70,7 +70,7 @@ export function RemindersPage() {
             <ul className="divide-y divide-line">{[...checkups].sort((a, b) => (a.next ?? "9").localeCompare(b.next ?? "9")).map((x) => { const s = checkupState(x); const d = x.next ? daysUntil(x.next) : 0; return (
               <li key={x.id} className="py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="flex-1"><b className="font-medium">{x.kind}</b><br /><span className="text-xs text-muted">{x.next ? `Next ${new Date(x.next).toLocaleDateString()}` : "No date set"}{x.last ? ` · last ${new Date(x.last).toLocaleDateString()}` : ""}{x.repeatMonths ? ` · every ${x.repeatMonths} months (${x.source})` : ""}</span></span>
+                  <span className="flex-1"><b className="font-medium">{x.kind}</b><br /><span className="text-xs text-muted">{x.next ? `Next ${new Date(x.next + "T12:00").toLocaleDateString()}` : "No date set"}{x.last ? ` · last ${new Date(x.last + "T12:00").toLocaleDateString()}` : ""}{x.repeatMonths ? ` · every ${x.repeatMonths} months (${x.source})` : ""}</span></span>
                   {s !== "none" && <Badge tone={s === "overdue" ? "danger" : s === "soon" ? "warn" : "neutral"}>{s === "overdue" ? "date passed" : d === 0 ? "today" : `in ${d} days`}</Badge>}
                   {x.next && <Button size="sm" onClick={() => setCheckups((cs) => cs.map((y) => (y.id === x.id ? completeCheckup(y) : y)))}><Check size={14} /> Done</Button>}
                   <button aria-label={`Delete ${x.kind}`} className="text-muted hover:text-danger" onClick={() => setCheckups((cs) => cs.filter((y) => y.id !== x.id))}><Trash2 size={15} /></button>

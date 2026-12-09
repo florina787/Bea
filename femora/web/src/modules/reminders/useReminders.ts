@@ -24,7 +24,7 @@ export function ReminderWatcher() {
           sensitive: { title: "Reminder from Muse", body: `You have a scheduled reminder for ${d.time}.` } });
       for (const m of meds) if (refillSoon(m))
         app.notify({ key: `${dk}-refill-${m.id}`, category: "health", priority: "normal", link: "/app/reminders",
-          title: `Refill ${m.name} soon`, body: `Refill date ${new Date(m.refill!).toLocaleDateString()}`, sensitive: { title: "Refill reminder", body: "A refill is coming up." } });
+          title: `Refill ${m.name} soon`, body: `Refill date ${new Date(m.refill! + "T12:00").toLocaleDateString()}`, sensitive: { title: "Refill reminder", body: "A refill is coming up." } });
       for (const c of checkups) { const s = checkupState(c); if (s === "overdue" || s === "soon") {
         const d = daysUntil(c.next!);
         app.notify({ key: `${dk}-${c.id}`, category: "health", priority: "normal", link: "/app/reminders",

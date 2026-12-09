@@ -41,7 +41,7 @@ export function ClubPage() {
               </svg>
               {SAMPLE.map((m, k) => (
                 <button key={m.i} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(k)} onBlur={() => setHover(null)}
-                  aria-label={`${m.n}, interested in ${m.c} (fictional preview)`} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${m.x}%`, top: `${m.y}%` }}>
+                  aria-label={`${m.i}: ${m.n}, interested in ${m.c} (fictional preview)`} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${m.x}%`, top: `${m.y}%` }}>
                   <span className={`grid h-12 w-12 place-items-center rounded-full font-display text-lg transition ${hover === k ? "scale-110 bg-[#d7b57a] text-[#17140f]" : "bg-[#f7f1e6] text-[#17140f]"}`}>{m.i}</span>
                   {hover === k && <span className="absolute left-1/2 top-14 w-max -translate-x-1/2 rounded-full bg-[#17140f] px-3 py-1 text-xs">{m.c}</span>}
                 </button>))}

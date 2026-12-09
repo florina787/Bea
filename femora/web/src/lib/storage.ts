@@ -35,6 +35,8 @@ export function save<T>(key: string, value: T): void {
 export function resetDemo(): void {
   const p = prefix();
   Object.keys(localStorage).filter((k) => k.startsWith(p)).forEach((k) => localStorage.removeItem(k));
+  // Muse keeps this tab's conversations in sessionStorage when "keep history" is off: delete those too.
+  try { Object.keys(sessionStorage).filter((k) => k.startsWith(p)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* blocked */ }
 }
 export const clearNamespace = (p: string) => Object.keys(localStorage).filter((k) => k.startsWith(p)).forEach((k) => localStorage.removeItem(k));
 

@@ -69,7 +69,7 @@ export function AppShell() {
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-bg/85 px-4 py-3 backdrop-blur lg:px-8">
             <button className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu /></button>
-            <button onClick={() => setEditLoc(true)} className="flex items-center gap-1 rounded-full px-2 py-1 text-sm text-muted hover:bg-surface-2" aria-label="Change location">
+            <button onClick={() => setEditLoc(true)} className="flex items-center gap-1 rounded-full px-2 py-1 text-sm text-muted hover:bg-surface-2" aria-label={app.location ? `${app.location.city} · ${app.location.region}: change location` : "Set location"}>
               <MapPin size={15} /> <span className="hidden sm:inline">{app.location ? `${app.location.city} · ${app.location.region}` : "Set location"}</span></button>
             <span className={`flex items-center gap-1 text-xs ${online ? "text-good" : "text-warn"}`} role="status" title={online ? "Online: live listings can refresh" : "Offline: showing saved data only"}>
               {online ? <Wifi size={14} /> : <WifiOff size={14} />}<span className="hidden sm:inline">{online ? "Online" : "Offline · saved data only"}</span></span>
