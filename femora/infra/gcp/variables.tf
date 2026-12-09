@@ -94,3 +94,39 @@ variable "inference_budget_usd" {
     error_message = "The approved budget is at most $10 per month."
   }
 }
+
+# ---------- Epic sandbox connector (staging only) ----------
+variable "epic_mode" {
+  description = "Epic SMART on FHIR connector on STAGING: \"off\" or \"sandbox\" (Epic's public developer sandbox, synthetic patients only). Production is always off, enforced in code too."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["off", "sandbox"], var.epic_mode)
+    error_message = "epic_mode must be \"off\" or \"sandbox\"."
+  }
+}
+variable "epic_client_id" {
+  description = "Epic NON-PRODUCTION client ID from fhir.epic.com Build Apps. A public identifier (public client + PKCE), not a secret."
+  type        = string
+  default     = ""
+}
+variable "epic_redirect_uri" {
+  description = "Registered with Epic. The WEB app's static callback page (never this API), so authorisation codes never appear in a Cloud Run request URL or log."
+  type        = string
+  default     = "https://florina787.github.io/Bea/epic-callback.html"
+}
+variable "epic_storage_enabled" {
+  description = "Create Firestore (default) database, TTL policies, a Cloud KMS key and the runtime's narrow grants for the Epic connector. Needs approval of the exact plan."
+  type        = bool
+  default     = false
+}
+variable "epic_google_client_id" {
+  description = "OAuth 2.0 Web client ID used by 'Sign in with Google' (a public identifier). Created in the console; not created by Terraform."
+  type        = string
+  default     = ""
+}
+variable "epic_allowlist" {
+  description = "Comma-separated Google account e-mails allowed to use the Epic sandbox connector. Set in terraform.tfvars (not committed)."
+  type        = string
+  default     = ""
+}

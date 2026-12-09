@@ -59,7 +59,6 @@ resource "google_cloud_run_v2_service" "api" {
         for_each = each.key == "staging" && var.enable_inference ? {
           FEMORA_HOSTED_INFERENCE             = var.hosted_inference
           FEMORA_LLM_URL                      = local.llm_url
-          FEMORA_GOOGLE_CLIENT_IDS            = var.google_client_id
           FEMORA_MONTHLY_INFERENCE_BUDGET_USD = tostring(var.inference_budget_usd)
           FEMORA_PER_USER_DAILY               = "10"
           FEMORA_GLOBAL_DAILY                 = "200"
@@ -73,6 +72,42 @@ resource "google_cloud_run_v2_service" "api" {
           name  = env.key
           value = env.value
         }
+      }
+      # Epic sandbox connector: staging only, off unless var.epic_mode = "sandbox" AND an operator turns on the
+      # persistent switch (Firestore; absent = off). Public client + PKCE, so no client secret exists. State lives in
+      # Firestore, tokens sealed by Cloud KMS; without var.epic_storage_enabled the connector reports "not ready".
+      env {
+        name  = "FEMORA_EPIC_MODE"
+        value = each.key == "staging" ? var.epic_mode : "off"
+      }
+      env {
+        name  = "FEMORA_EPIC_CLIENT_ID"
+        value = each.key == "staging" ? var.epic_client_id : ""
+      }
+      env {
+        name  = "FEMORA_EPIC_REDIRECT_URI"
+        value = var.epic_redirect_uri
+      }
+      env {
+        name  = "FEMORA_EPIC_STORE"
+        value = each.key == "staging" && var.epic_storage_enabled ? "firestore" : "memory"
+      }
+      env {
+        name  = "FEMORA_EPIC_FIRESTORE_PROJECT"
+        value = each.key == "staging" && var.epic_storage_enabled ? var.project_id : ""
+      }
+      env {
+        name  = "FEMORA_EPIC_KMS_KEY"
+        value = each.key == "staging" && var.epic_storage_enabled ? google_kms_crypto_key.epic_tokens[0].id : ""
+      }
+      env {
+        # One list of Sign in with Google client IDs for both Muse (Phase C) and the Epic connector.
+        name  = "FEMORA_GOOGLE_CLIENT_IDS"
+        value = each.key == "staging" ? join(",", distinct(compact([var.enable_inference ? var.google_client_id : "", var.epic_google_client_id]))) : ""
+      }
+      env {
+        name  = "FEMORA_EPIC_ALLOWLIST"
+        value = each.key == "staging" ? var.epic_allowlist : ""
       }
       startup_probe {
         http_get {

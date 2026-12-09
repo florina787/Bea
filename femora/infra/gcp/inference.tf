@@ -9,7 +9,9 @@
 #  Firestore            persistent daily usage counters and the monthly compute meter (no conversation content).
 #  Public access: anyone with a verified Google account may sign in; there is no allow-list and no Secret Manager.
 locals {
-  inference      = var.enable_inference ? { staging = true } : {}
+  inference = var.enable_inference ? { staging = true } : {}
+  # The (default) Firestore database and its narrow grant serve both Phase C and the Epic connector.
+  firestore      = var.enable_inference || var.epic_storage_enabled ? { staging = true } : {}
   llm_name       = "femora-llm-staging"
   killswitch     = "femora-killswitch"
   runtime_member = "serviceAccount:${google_service_account.runtime.email}"
@@ -51,10 +53,10 @@ resource "google_storage_bucket" "tfstate" {
 
 # ---------- persistent limits and the monthly compute meter (app/quota.py) ----------
 # Firestore Native (default) database in Montréal. Free tier: 50k reads, 20k writes, 20k deletes per day and 1 GiB, for
-# one database per project. Expected use: about 4 writes and 2 reads per reply. MERGE NOTE: the Epic PR defines the same
-# (default) database as google_firestore_database.epic; on merge keep ONE resource, created if either feature is on.
+# one database per project. Expected use: about 4 writes and 2 reads per reply. Shared with the Epic connector (epic.tf):
+# ONE resource, created if either feature is on, keyed "staging" so the live address never changes.
 resource "google_firestore_database" "default" {
-  for_each                          = local.inference
+  for_each                          = local.firestore
   name                              = "(default)"
   location_id                       = var.region
   type                              = "FIRESTORE_NATIVE"
@@ -62,7 +64,7 @@ resource "google_firestore_database" "default" {
   point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_DISABLED"
   delete_protection_state           = "DELETE_PROTECTION_ENABLED"
   deletion_policy                   = "ABANDON"
-  depends_on                        = [google_project_service.inference_apis]
+  depends_on                        = [google_project_service.inference_apis, google_project_service.epic]
 }
 
 # TTL deletes old counters (daily: 3 days; monthly meter: 62 days). No single-field index is needed.
@@ -78,7 +80,7 @@ resource "google_firestore_field" "quota_ttl" {
 # Firestore has no per-database IAM resource: a project-level grant narrowed by an IAM condition to the (default)
 # database. The only project-level grant in this configuration (tests/test_policy.py checks it).
 resource "google_project_iam_member" "runtime_firestore" {
-  for_each = local.inference
+  for_each = local.firestore
   project  = var.project_id
   role     = "roles/datastore.user"
   member   = local.runtime_member

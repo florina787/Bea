@@ -1,0 +1,1564 @@
+{
+ "schema": "femora.health-profile/1",
+ "source": {
+  "kind": "femora-synthetic-sample",
+  "label": "FEMORA synthetic sample record (offline, not from Epic)",
+  "fhir_base": "",
+  "organisation": "FEMORA synthetic sample",
+  "synthetic": true
+ },
+ "retrieved_at": "2026-12-08T00:00:00+00:00",
+ "patient": {
+  "display_name": "Ava Synthetic (FEMORA demo \u2014 not a real person)",
+  "gender": "female",
+  "birth_date": "1978-04-19",
+  "age_years": 48,
+  "src": {
+   "resource": "Patient",
+   "id": "femora-synthetic-ava",
+   "last_updated": "2026-05-06T12:00:00Z",
+   "source": "femora-synthetic"
+  }
+ },
+ "labs": [
+  {
+   "label": "TSH",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "3016-3",
+     "display": "TSH"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 4.6,
+    "unit": "mIU/L",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 0.4,
+    "high": 4.0,
+    "unit": "mIU/L",
+    "text": ""
+   },
+   "flag": "high",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-4",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Ferritin",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "2276-4",
+     "display": "Ferritin"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 24,
+    "unit": "ng/mL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 15,
+    "high": 150,
+    "unit": "ng/mL",
+    "text": ""
+   },
+   "flag": "normal",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-7",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Hemoglobin",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "718-7",
+     "display": "Hemoglobin"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 12.6,
+    "unit": "g/dL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 12.0,
+    "high": 15.5,
+    "unit": "g/dL",
+    "text": ""
+   },
+   "flag": "normal",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-9",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Hemoglobin A1c",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "4548-4",
+     "display": "Hemoglobin A1c"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 5.4,
+    "unit": "%",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 4.0,
+    "high": 5.6,
+    "unit": "%",
+    "text": ""
+   },
+   "flag": "normal",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-10",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "FSH",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "15067-2",
+     "display": "FSH"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 28.4,
+    "unit": "mIU/mL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": null,
+    "high": null,
+    "unit": "",
+    "text": "Varies with cycle phase and menopausal status"
+   },
+   "flag": "unknown",
+   "flag_basis": "none",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-11",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Estradiol",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "2243-4",
+     "display": "Estradiol"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 41,
+    "unit": "pg/mL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": null,
+    "high": null,
+    "unit": "",
+    "text": "Varies with cycle phase and menopausal status"
+   },
+   "flag": "unknown",
+   "flag_basis": "none",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-12",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Ferritin",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "2276-4",
+     "display": "Ferritin"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 18,
+    "unit": "ng/mL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 15,
+    "high": 150,
+    "unit": "ng/mL",
+    "text": ""
+   },
+   "flag": "normal",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2025-07-30T08:30:00Z",
+   "issued": "2025-07-30T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-6",
+    "last_updated": "2025-07-30T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "TSH",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "3016-3",
+     "display": "TSH"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 2.4,
+    "unit": "mIU/L",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 0.4,
+    "high": 4.0,
+    "unit": "mIU/L",
+    "text": ""
+   },
+   "flag": "normal",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2025-06-11T08:30:00Z",
+   "issued": "2025-06-11T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-3",
+    "last_updated": "2025-06-11T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Ferritin",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "2276-4",
+     "display": "Ferritin"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 9,
+    "unit": "ng/mL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 15,
+    "high": 150,
+    "unit": "ng/mL",
+    "text": ""
+   },
+   "flag": "low",
+   "flag_basis": "interpretation",
+   "status": "final",
+   "date": "2025-01-22T08:30:00Z",
+   "issued": "2025-01-22T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-5",
+    "last_updated": "2025-01-22T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Hemoglobin",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "718-7",
+     "display": "Hemoglobin"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 10.9,
+    "unit": "g/dL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 12.0,
+    "high": 15.5,
+    "unit": "g/dL",
+    "text": ""
+   },
+   "flag": "low",
+   "flag_basis": "interpretation",
+   "status": "final",
+   "date": "2025-01-22T08:30:00Z",
+   "issued": "2025-01-22T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-8",
+    "last_updated": "2025-01-22T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "TSH",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "3016-3",
+     "display": "TSH"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 3.1,
+    "unit": "mIU/L",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 0.4,
+    "high": 4.0,
+    "unit": "mIU/L",
+    "text": ""
+   },
+   "flag": "normal",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2024-09-20T08:30:00Z",
+   "issued": "2024-09-20T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-2",
+    "last_updated": "2024-09-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "TSH",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "3016-3",
+     "display": "TSH"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 5.8,
+    "unit": "mIU/L",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": 0.4,
+    "high": 4.0,
+    "unit": "mIU/L",
+    "text": ""
+   },
+   "flag": "high",
+   "flag_basis": "interpretation",
+   "status": "final",
+   "date": "2024-03-14T08:30:00Z",
+   "issued": "2024-03-14T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-1",
+    "last_updated": "2024-03-14T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "LDL cholesterol (calculated)",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "13457-7",
+     "display": "LDL cholesterol (calculated)"
+    }
+   ],
+   "category": [
+    "Laboratory"
+   ],
+   "value": {
+    "value": 142,
+    "unit": "mg/dL",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": {
+    "low": null,
+    "high": 130,
+    "unit": "mg/dL",
+    "text": ""
+   },
+   "flag": "high",
+   "flag_basis": "reference-range",
+   "status": "final",
+   "date": "2023-10-02T08:30:00Z",
+   "issued": "2023-10-02T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-13",
+    "last_updated": "2023-10-02T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "vitals": [
+  {
+   "label": "Body weight",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "29463-7",
+     "display": "Body weight"
+    }
+   ],
+   "category": [
+    "Vital Signs"
+   ],
+   "value": {
+    "value": 73.0,
+    "unit": "kg",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": null,
+   "flag": "unknown",
+   "flag_basis": "none",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-21",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Blood pressure",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "85354-9",
+     "display": "Blood pressure"
+    }
+   ],
+   "category": [
+    "Vital Signs"
+   ],
+   "value": null,
+   "value_text": "",
+   "components": [
+    {
+     "label": "Systolic",
+     "codes": [
+      {
+       "system": "http://loinc.org",
+       "code": "8480-6",
+       "display": "Systolic"
+      }
+     ],
+     "value": {
+      "value": 128,
+      "unit": "mm[Hg]",
+      "comparator": null
+     },
+     "text": ""
+    },
+    {
+     "label": "Diastolic",
+     "codes": [
+      {
+       "system": "http://loinc.org",
+       "code": "8462-4",
+       "display": "Diastolic"
+      }
+     ],
+     "value": {
+      "value": 82,
+      "unit": "mm[Hg]",
+      "comparator": null
+     },
+     "text": ""
+    }
+   ],
+   "reference_range": null,
+   "flag": "unknown",
+   "flag_basis": "none",
+   "status": "final",
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-22",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Body weight",
+   "codes": [
+    {
+     "system": "http://loinc.org",
+     "code": "29463-7",
+     "display": "Body weight"
+    }
+   ],
+   "category": [
+    "Vital Signs"
+   ],
+   "value": {
+    "value": 71.2,
+    "unit": "kg",
+    "comparator": null
+   },
+   "value_text": "",
+   "components": [],
+   "reference_range": null,
+   "flag": "unknown",
+   "flag_basis": "none",
+   "status": "final",
+   "date": "2025-06-11T08:30:00Z",
+   "issued": "2025-06-11T15:00:00Z",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-20",
+    "last_updated": "2025-06-11T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "other_observations": [],
+ "lab_trends": [
+  {
+   "key": "29463-7|kg",
+   "label": "Body weight",
+   "unit": "kg",
+   "reference_range": null,
+   "points": [
+    {
+     "date": "2025-06-11T08:30:00Z",
+     "value": 71.2,
+     "flag": "unknown",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-20",
+      "last_updated": "2025-06-11T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2026-05-06T08:30:00Z",
+     "value": 73.0,
+     "flag": "unknown",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-21",
+      "last_updated": "2026-05-06T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    }
+   ]
+  },
+  {
+   "key": "2276-4|ng/mL",
+   "label": "Ferritin",
+   "unit": "ng/mL",
+   "reference_range": {
+    "low": 15,
+    "high": 150,
+    "unit": "ng/mL",
+    "text": ""
+   },
+   "points": [
+    {
+     "date": "2025-01-22T08:30:00Z",
+     "value": 9,
+     "flag": "low",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-5",
+      "last_updated": "2025-01-22T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2025-07-30T08:30:00Z",
+     "value": 18,
+     "flag": "normal",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-6",
+      "last_updated": "2025-07-30T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2026-05-06T08:30:00Z",
+     "value": 24,
+     "flag": "normal",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-7",
+      "last_updated": "2026-05-06T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    }
+   ]
+  },
+  {
+   "key": "718-7|g/dL",
+   "label": "Hemoglobin",
+   "unit": "g/dL",
+   "reference_range": {
+    "low": 12.0,
+    "high": 15.5,
+    "unit": "g/dL",
+    "text": ""
+   },
+   "points": [
+    {
+     "date": "2025-01-22T08:30:00Z",
+     "value": 10.9,
+     "flag": "low",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-8",
+      "last_updated": "2025-01-22T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2026-05-06T08:30:00Z",
+     "value": 12.6,
+     "flag": "normal",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-9",
+      "last_updated": "2026-05-06T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    }
+   ]
+  },
+  {
+   "key": "3016-3|mIU/L",
+   "label": "TSH",
+   "unit": "mIU/L",
+   "reference_range": {
+    "low": 0.4,
+    "high": 4.0,
+    "unit": "mIU/L",
+    "text": ""
+   },
+   "points": [
+    {
+     "date": "2024-03-14T08:30:00Z",
+     "value": 5.8,
+     "flag": "high",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-1",
+      "last_updated": "2024-03-14T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2024-09-20T08:30:00Z",
+     "value": 3.1,
+     "flag": "normal",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-2",
+      "last_updated": "2024-09-20T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2025-06-11T08:30:00Z",
+     "value": 2.4,
+     "flag": "normal",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-3",
+      "last_updated": "2025-06-11T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    },
+    {
+     "date": "2026-05-06T08:30:00Z",
+     "value": 4.6,
+     "flag": "high",
+     "src": {
+      "resource": "Observation",
+      "id": "obs-4",
+      "last_updated": "2026-05-06T12:00:00Z",
+      "source": "femora-synthetic"
+     }
+    }
+   ]
+  }
+ ],
+ "conditions": [
+  {
+   "label": "Hypothyroidism",
+   "codes": [
+    {
+     "system": "http://snomed.info/sct",
+     "code": "40930008",
+     "display": "Hypothyroidism"
+    }
+   ],
+   "clinical_status": "Active",
+   "verification": "Confirmed",
+   "category": [
+    "Problem List Item"
+   ],
+   "onset": "2024-03-20",
+   "recorded": "2024-03-20",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-1",
+    "last_updated": "2024-03-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Iron deficiency anemia",
+   "codes": [
+    {
+     "system": "http://snomed.info/sct",
+     "code": "87522002",
+     "display": "Iron deficiency anemia"
+    }
+   ],
+   "clinical_status": "Active",
+   "verification": "Confirmed",
+   "category": [
+    "Problem List Item"
+   ],
+   "onset": "2025-01-25",
+   "recorded": "2025-01-25",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-2",
+    "last_updated": "2025-01-25T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Heavy menstrual bleeding",
+   "codes": [
+    {
+     "system": "http://snomed.info/sct",
+     "code": "386692008",
+     "display": "Heavy menstrual bleeding"
+    }
+   ],
+   "clinical_status": "Active",
+   "verification": "Confirmed",
+   "category": [
+    "Problem List Item"
+   ],
+   "onset": "2024-11-08",
+   "recorded": "2024-11-08",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-3",
+    "last_updated": "2024-11-08T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Migraine without aura",
+   "codes": [
+    {
+     "system": "http://snomed.info/sct",
+     "code": "56097005",
+     "display": "Migraine without aura"
+    }
+   ],
+   "clinical_status": "Inactive",
+   "verification": "Confirmed",
+   "category": [
+    "Problem List Item"
+   ],
+   "onset": "2019-02-01",
+   "recorded": "2019-02-01",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-4",
+    "last_updated": "2019-02-01T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Hot flushes",
+   "codes": [
+    {
+     "system": "http://snomed.info/sct",
+     "code": "198436008",
+     "display": "Hot flushes"
+    }
+   ],
+   "clinical_status": "Active",
+   "verification": "Confirmed",
+   "category": [
+    "Encounter Diagnosis"
+   ],
+   "onset": "2026-05-06",
+   "recorded": "2026-05-06",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-5",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "medications": [
+  {
+   "label": "Vitamin D3 1000 unit capsule",
+   "kind": "MedicationStatement",
+   "status": "active",
+   "intent": null,
+   "authored": "2025-06-11",
+   "period": null,
+   "dosage": "1 capsule daily",
+   "src": {
+    "resource": "MedicationStatement",
+    "id": "med-4",
+    "last_updated": "2025-06-11T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Ferrous sulfate 325 mg tablet",
+   "kind": "MedicationRequest",
+   "status": "active",
+   "intent": "order",
+   "authored": "2025-01-25",
+   "period": null,
+   "dosage": "Take 1 tablet by mouth every other day",
+   "src": {
+    "resource": "MedicationRequest",
+    "id": "med-2",
+    "last_updated": "2025-01-25T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Levothyroxine 75 mcg tablet",
+   "kind": "MedicationRequest",
+   "status": "active",
+   "intent": "order",
+   "authored": "2024-03-20",
+   "period": null,
+   "dosage": "Take 1 tablet by mouth once daily before breakfast",
+   "src": {
+    "resource": "MedicationRequest",
+    "id": "med-1",
+    "last_updated": "2024-03-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Sumatriptan 50 mg tablet",
+   "kind": "MedicationRequest",
+   "status": "stopped",
+   "intent": "order",
+   "authored": "2019-02-01",
+   "period": null,
+   "dosage": "Take 1 tablet at migraine onset; may repeat once after 2 hours",
+   "src": {
+    "resource": "MedicationRequest",
+    "id": "med-3",
+    "last_updated": "2019-02-01T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "allergies": [
+  {
+   "label": "Penicillins",
+   "clinical_status": "Active",
+   "verification": "Confirmed",
+   "criticality": "low",
+   "category": [
+    "medication"
+   ],
+   "reactions": [
+    "Hives"
+   ],
+   "recorded": "2016-08-01",
+   "src": {
+    "resource": "AllergyIntolerance",
+    "id": "alg-1",
+    "last_updated": "2016-08-01T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "procedures": [
+  {
+   "label": "Cervical cytology (Pap) with HPV co-test",
+   "status": "completed",
+   "date": "2025-07-30",
+   "category": "",
+   "src": {
+    "resource": "Procedure",
+    "id": "proc-1",
+    "last_updated": "2025-07-30T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Pelvic ultrasound, transvaginal",
+   "status": "completed",
+   "date": "2024-11-15",
+   "category": "",
+   "src": {
+    "resource": "Procedure",
+    "id": "proc-2",
+    "last_updated": "2024-11-15T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "reports": [
+  {
+   "label": "Thyroid, iron and hormone panel",
+   "status": "final",
+   "category": [
+    "Laboratory"
+   ],
+   "date": "2026-05-06T08:30:00Z",
+   "issued": "2026-05-06T15:00:00Z",
+   "conclusion": "",
+   "result_count": 6,
+   "src": {
+    "resource": "DiagnosticReport",
+    "id": "rep-1",
+    "last_updated": "2026-05-06T15:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Pelvic ultrasound report",
+   "status": "final",
+   "category": [
+    "Imaging"
+   ],
+   "date": "2024-11-15T10:00:00Z",
+   "issued": "2024-11-16T09:00:00Z",
+   "conclusion": "Synthetic report: uterus within normal size; no focal lesion described.",
+   "result_count": 0,
+   "src": {
+    "resource": "DiagnosticReport",
+    "id": "rep-2",
+    "last_updated": "2024-11-16T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "encounters": [
+  {
+   "label": "Office visit",
+   "class": "AMB",
+   "status": "finished",
+   "date": "2024-03-20T09:00:00Z",
+   "end": "2024-03-20T09:30:00Z",
+   "location": "Synthetic Women's Health Clinic",
+   "src": {
+    "resource": "Encounter",
+    "id": "enc-1",
+    "last_updated": "2024-03-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Office visit",
+   "class": "AMB",
+   "status": "finished",
+   "date": "2025-01-25T09:00:00Z",
+   "end": "2025-01-25T09:30:00Z",
+   "location": "Synthetic Women's Health Clinic",
+   "src": {
+    "resource": "Encounter",
+    "id": "enc-2",
+    "last_updated": "2025-01-25T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "label": "Annual wellness visit",
+   "class": "AMB",
+   "status": "finished",
+   "date": "2026-05-06T09:00:00Z",
+   "end": "2026-05-06T09:30:00Z",
+   "location": "Synthetic Women's Health Clinic",
+   "src": {
+    "resource": "Encounter",
+    "id": "enc-3",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "documents": [
+  {
+   "label": "Progress note",
+   "status": "current",
+   "doc_status": "final",
+   "date": "2026-05-06T16:00:00Z",
+   "category": [
+    "Clinical Note"
+   ],
+   "author": "Synthetic Clinician, MD",
+   "content_types": [
+    "text/html"
+   ],
+   "src": {
+    "resource": "DocumentReference",
+    "id": "doc-1",
+    "last_updated": "2026-05-06T16:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "date": "2026-05-06T16:00:00Z",
+   "kind": "document",
+   "label": "Progress note",
+   "src": {
+    "resource": "DocumentReference",
+    "id": "doc-1",
+    "last_updated": "2026-05-06T16:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T09:00:00Z",
+   "kind": "encounter",
+   "label": "Annual wellness visit",
+   "src": {
+    "resource": "Encounter",
+    "id": "enc-3",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "lab",
+   "label": "TSH",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-4",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "lab",
+   "label": "Ferritin",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-7",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "lab",
+   "label": "Hemoglobin",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-9",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "lab",
+   "label": "Hemoglobin A1c",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-10",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "lab",
+   "label": "FSH",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-11",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "lab",
+   "label": "Estradiol",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-12",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "vital",
+   "label": "Body weight",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-21",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "vital",
+   "label": "Blood pressure",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-22",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06T08:30:00Z",
+   "kind": "report",
+   "label": "Thyroid, iron and hormone panel",
+   "src": {
+    "resource": "DiagnosticReport",
+    "id": "rep-1",
+    "last_updated": "2026-05-06T15:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2026-05-06",
+   "kind": "condition",
+   "label": "Hot flushes",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-5",
+    "last_updated": "2026-05-06T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-07-30T08:30:00Z",
+   "kind": "lab",
+   "label": "Ferritin",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-6",
+    "last_updated": "2025-07-30T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-07-30",
+   "kind": "procedure",
+   "label": "Cervical cytology (Pap) with HPV co-test",
+   "src": {
+    "resource": "Procedure",
+    "id": "proc-1",
+    "last_updated": "2025-07-30T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-06-11T08:30:00Z",
+   "kind": "lab",
+   "label": "TSH",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-3",
+    "last_updated": "2025-06-11T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-06-11T08:30:00Z",
+   "kind": "vital",
+   "label": "Body weight",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-20",
+    "last_updated": "2025-06-11T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-06-11",
+   "kind": "medication",
+   "label": "Vitamin D3 1000 unit capsule",
+   "src": {
+    "resource": "MedicationStatement",
+    "id": "med-4",
+    "last_updated": "2025-06-11T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-01-25T09:00:00Z",
+   "kind": "encounter",
+   "label": "Office visit",
+   "src": {
+    "resource": "Encounter",
+    "id": "enc-2",
+    "last_updated": "2025-01-25T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-01-25",
+   "kind": "condition",
+   "label": "Iron deficiency anemia",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-2",
+    "last_updated": "2025-01-25T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-01-25",
+   "kind": "medication",
+   "label": "Ferrous sulfate 325 mg tablet",
+   "src": {
+    "resource": "MedicationRequest",
+    "id": "med-2",
+    "last_updated": "2025-01-25T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-01-22T08:30:00Z",
+   "kind": "lab",
+   "label": "Ferritin",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-5",
+    "last_updated": "2025-01-22T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2025-01-22T08:30:00Z",
+   "kind": "lab",
+   "label": "Hemoglobin",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-8",
+    "last_updated": "2025-01-22T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-11-15T10:00:00Z",
+   "kind": "report",
+   "label": "Pelvic ultrasound report",
+   "src": {
+    "resource": "DiagnosticReport",
+    "id": "rep-2",
+    "last_updated": "2024-11-16T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-11-15",
+   "kind": "procedure",
+   "label": "Pelvic ultrasound, transvaginal",
+   "src": {
+    "resource": "Procedure",
+    "id": "proc-2",
+    "last_updated": "2024-11-15T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-11-08",
+   "kind": "condition",
+   "label": "Heavy menstrual bleeding",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-3",
+    "last_updated": "2024-11-08T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-09-20T08:30:00Z",
+   "kind": "lab",
+   "label": "TSH",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-2",
+    "last_updated": "2024-09-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-03-20T09:00:00Z",
+   "kind": "encounter",
+   "label": "Office visit",
+   "src": {
+    "resource": "Encounter",
+    "id": "enc-1",
+    "last_updated": "2024-03-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-03-20",
+   "kind": "condition",
+   "label": "Hypothyroidism",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-1",
+    "last_updated": "2024-03-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-03-20",
+   "kind": "medication",
+   "label": "Levothyroxine 75 mcg tablet",
+   "src": {
+    "resource": "MedicationRequest",
+    "id": "med-1",
+    "last_updated": "2024-03-20T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2024-03-14T08:30:00Z",
+   "kind": "lab",
+   "label": "TSH",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-1",
+    "last_updated": "2024-03-14T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2023-10-02T08:30:00Z",
+   "kind": "lab",
+   "label": "LDL cholesterol (calculated)",
+   "src": {
+    "resource": "Observation",
+    "id": "obs-13",
+    "last_updated": "2023-10-02T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2019-02-01",
+   "kind": "condition",
+   "label": "Migraine without aura",
+   "src": {
+    "resource": "Condition",
+    "id": "cond-4",
+    "last_updated": "2019-02-01T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2019-02-01",
+   "kind": "medication",
+   "label": "Sumatriptan 50 mg tablet",
+   "src": {
+    "resource": "MedicationRequest",
+    "id": "med-3",
+    "last_updated": "2019-02-01T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  },
+  {
+   "date": "2016-08-01",
+   "kind": "allergy",
+   "label": "Penicillins",
+   "src": {
+    "resource": "AllergyIntolerance",
+    "id": "alg-1",
+    "last_updated": "2016-08-01T12:00:00Z",
+    "source": "femora-synthetic"
+   }
+  }
+ ],
+ "coverage": {
+  "Observation": {
+   "status": "ok",
+   "count": 16,
+   "pages": 1,
+   "notes": []
+  },
+  "Condition": {
+   "status": "ok",
+   "count": 5,
+   "pages": 1,
+   "notes": []
+  },
+  "MedicationRequest": {
+   "status": "ok",
+   "count": 3,
+   "pages": 1,
+   "notes": []
+  },
+  "MedicationStatement": {
+   "status": "ok",
+   "count": 1,
+   "pages": 1,
+   "notes": []
+  },
+  "AllergyIntolerance": {
+   "status": "ok",
+   "count": 1,
+   "pages": 1,
+   "notes": []
+  },
+  "Procedure": {
+   "status": "ok",
+   "count": 2,
+   "pages": 1,
+   "notes": []
+  },
+  "DiagnosticReport": {
+   "status": "ok",
+   "count": 2,
+   "pages": 1,
+   "notes": []
+  },
+  "Encounter": {
+   "status": "ok",
+   "count": 3,
+   "pages": 1,
+   "notes": []
+  },
+  "DocumentReference": {
+   "status": "ok",
+   "count": 1,
+   "pages": 1,
+   "notes": []
+  }
+ },
+ "missing": []
+}

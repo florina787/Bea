@@ -12,6 +12,7 @@ const FoodPage = lazy(() => import("./modules/nutrition/FoodPage").then((m) => (
 const FreeCarePage = lazy(() => import("./modules/opportunities/FreeCarePage").then((m) => ({ default: m.FreeCarePage })));
 const RemindersPage = lazy(() => import("./modules/reminders/RemindersPage").then((m) => ({ default: m.RemindersPage })));
 const MedScanPage = lazy(() => import("./modules/medscan/MedScanPage").then((m) => ({ default: m.MedScanPage })));
+const RecordsPage = lazy(() => import("./modules/records/RecordsPage").then((m) => ({ default: m.RecordsPage })));
 const ConnectionsPage = lazy(() => import("./modules/connections/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage })));
 const JourneyPage = lazy(() => import("./modules/journey/JourneyPage").then((m) => ({ default: m.JourneyPage })));
 const BodyPage = lazy(() => import("./modules/body/BodyPage").then((m) => ({ default: m.BodyPage })));
@@ -76,6 +77,7 @@ export function AppRoutes() {
           <Route path="free-care" element={<FreeCarePage />} />
           <Route path="reminders" element={<RemindersPage />} />
           <Route path="medscan" element={<MedScanPage />} />
+          <Route path="records" element={<RecordsPage />} />
           <Route path="connections" element={<ConnectionsPage />} />
           <Route path="settings" element={<Settings />} />
           {["care"].map((p) => <Route key={p} path={p} element={<Planned path={`/app/${p}`} />} />)}

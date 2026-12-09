@@ -8,7 +8,7 @@ import sys
 
 _SAFE_FIELDS = ("request_id", "method", "route", "status", "latency_ms", "event", "environment", "version", "client_bucket",
                "code", "user_bucket", "sentences", "chars_out", "first_token_ms", "total_ms", "load_ms", "prompt_tokens",
-               "prompt_ms", "output_tokens", "output_ms", "attempts", "tokens_per_second", "concurrency")
+               "prompt_ms", "output_tokens", "output_ms", "attempts", "tokens_per_second", "concurrency", "outcome")
 
 
 class JsonFormatter(logging.Formatter):

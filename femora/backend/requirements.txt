@@ -1,7 +1,7 @@
-# Runtime dependencies (pinned). No model runtime: Qwen3 runs in the browser (WebGPU), not on Cloud Run.
+# Runtime dependencies (pinned). The model runs in the separate private femora-llm service, not in this image.
 fastapi==0.165.2
 uvicorn==0.56.0
 google-auth==2.63.3
 requests==2.34.2
-# Streaming client for the private femora-llm service (Phase C).
+# httpx: streaming client for the private femora-llm service (Phase C) and the Epic SMART on FHIR client.
 httpx==0.29.0

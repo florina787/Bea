@@ -10,6 +10,10 @@ ALLOWED_RESOURCES = {
     "google_project_service", "google_artifact_registry_repository", "google_artifact_registry_repository_iam_member",
     "google_service_account", "google_service_account_iam_member", "google_iam_workload_identity_pool",
     "google_iam_workload_identity_pool_provider", "google_cloud_run_v2_service", "google_cloud_run_v2_service_iam_member",
+    # Epic connector state (epic.tf), all behind var.epic_storage_enabled (default false). Cost reviewed in
+    # docs/epic/EPIC_SANDBOX_INTEGRATION.md §7: free tier for Firestore, $0.06/month per KMS key version.
+    "google_firestore_database", "google_firestore_field", "google_kms_key_ring", "google_kms_crypto_key",
+    "google_kms_crypto_key_iam_member", "google_project_iam_member",
 }
 # Phase C (reviewed in docs/PHASE_C_REMOTE_INFERENCE.md): allowed in inference.tf only, and only behind enable_inference.
 PHASE_C_RESOURCES = {
@@ -61,6 +65,7 @@ def test_least_privilege_iam():
     assert [g[0] for g in grants] == ["runtime_firestore"]
     body = grants[0][1]
     assert 'role     = "roles/datastore.user"' in body and "databases/(default)" in body and "condition {" in body
+    assert "for_each = local.firestore" in body, "one grant, shared by Phase C and the Epic connector"
     # allUsers only as Cloud Run invoker, never on accounts or the registry
     for m in re.finditer(r'resource "([a-z0-9_]+)"[^{]*\{([^}]*)allUsers', ALL):
         assert m.group(1) == "google_cloud_run_v2_service_iam_member"
@@ -81,8 +86,11 @@ def test_registry_cleanup_keeps_storage_in_free_tier():
 def test_no_secrets_or_hosted_inference_config():
     for marker in ("HF_TOKEN", "API_KEY", "password", "private_key", "HOSTED_INFERENCE_ENABLED", "secret_data"):
         assert marker.lower() not in ALL.lower(), marker
-    # Public access: no allow-list, no Secret Manager, no secret references at all.
-    assert "secret_key_ref" not in ALL and "allowlist" not in ALL.lower() and "secretmanager" not in ALL
+    # Public access for Muse: no allow-list, no Secret Manager, no secret references at all. The only allow-list is
+    # the Epic sandbox connector's (personal records), and it never reaches the Muse/inference settings.
+    assert "secret_key_ref" not in ALL and "secretmanager" not in ALL
+    assert "allowlist" not in INF.lower()
+    assert re.findall(r"[a-z_]*allowlist[a-z_]*", ALL.lower()) and set(re.findall(r"[a-z_]*allowlist[a-z_]*", ALL.lower())) <= {"epic_allowlist", "femora_epic_allowlist"}
 
 
 def test_apis_are_not_disabled_on_destroy():
@@ -95,7 +103,7 @@ def test_phase_c_is_off_by_default_and_gated():
     assert re.search(r'variable "enable_inference"[^}]*default\s*=\s*false', TF["variables.tf"], re.S)
     assert re.search(r'variable "hosted_inference"[^}]*default\s*=\s*"off"', TF["variables.tf"], re.S)
     for m in re.finditer(r'^resource "([a-z0-9_]+)" "([a-z0-9_]+)" \{\n\s+for_each\s+=\s+([^\n]+)', INF, re.M):
-        assert "local.inference" in m.group(3) or "var.enable_inference" in m.group(3), m.group(2)
+        assert any(k in m.group(3) for k in ("local.inference", "var.enable_inference", "local.firestore")), m.group(2)
     assert len(re.findall(r'^resource ', INF, re.M)) == len(re.findall(r'^resource "[^"]+" "[^"]+" \{\n\s+for_each', INF, re.M))
 
 
@@ -141,3 +149,28 @@ def test_quota_store_is_firestore_on_staging_and_cap_follows_budget():
     assert 'FEMORA_QUOTA_STORE                  = "firestore"' in run
     assert "FEMORA_MONTHLY_COMPUTE_CAP_USD      = tostring(var.inference_budget_usd)" in run
     assert 'point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_DISABLED"' in INF and 'deletion_policy                   = "ABANDON"' in INF
+
+
+# ---------- Epic sandbox connector ----------
+
+def test_epic_connector_is_off_by_default_staging_only_and_secretless():
+    v, run = TF["variables.tf"], TF["run.tf"]
+    assert re.search(r'variable "epic_mode"[^}]*default\s*=\s*"off"', v, re.S)
+    assert 'value = each.key == "staging" ? var.epic_mode : "off"' in run, "production must never enable Epic"
+    assert "EPIC_CLIENT_SECRET" not in ALL, "public client + PKCE: no Epic client secret in Terraform"
+    assert "epic_redirect_uri" in run and "FEMORA_EPIC_ALLOWLIST" in run
+
+
+def test_epic_storage_is_opt_in_and_protected():
+    epic = TF["epic.tf"]
+    for res in re.findall(r'^resource "([a-z0-9_]+)" "([a-z_]+)" \{\n(.*?)\n\}', epic, re.S | re.M):
+        assert re.search(r"(count|for_each)\s*=\s*(local\.epic_storage|local\.epic_ttl_collections|var\.epic_storage_enabled)", res[2]), res[:2]
+    assert re.search(r'variable "epic_storage_enabled"[^}]*default\s*=\s*false', TF["variables.tf"], re.S)
+    assert 'resource "google_firestore_database"' not in epic, "Epic reuses the one (default) database in inference.tf"
+    assert 'google_firestore_database.default["staging"].name' in epic
+    assert re.search(r'firestore\s+= var.enable_inference \|\| var.epic_storage_enabled', INF)
+    assert '"POINT_IN_TIME_RECOVERY_DISABLED"' in INF and '"DELETE_PROTECTION_ENABLED"' in INF
+    assert 'protection_level = "SOFTWARE"' in epic and "prevent_destroy = true" in epic
+    assert "ttl_config {}" in epic
+    assert 'default     = "https://florina787.github.io/Bea/epic-callback.html"' in TF["variables.tf"]
+    assert "/v1/epic/callback" not in TF["run.tf"], "the API must never be the OAuth redirect URI"
