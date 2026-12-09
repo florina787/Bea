@@ -209,3 +209,24 @@ describe("providers", () => {
     expect(JSON.stringify(m)).toContain("Q?");
   });
 });
+
+describe("feelings are not health topics", () => {
+  // Reported on the live site: "I am angry" was answered with MedlinePlus "Coping with Disasters", whose summary
+  // happens to contain "get angry easily".
+  it.each(["I am angry", "I'm angry", "im so angry", "I'm really upset", "This makes me furious", "angry", "So frustrated",
+    "I am sad", "I'm stressed out", "I've been anxious", "I'm fed up", "i am jealous", "i aqm restless", "I feel restless", "me so jealous"])("%s gets a listening reply, not a library topic", async (text) => {
+    const { turns: [t] } = await talk([text]);
+    expect(t.intent).toBe("emotional-support");
+    expect(t.provider).not.toBe("muse-health-library");
+    expect(t.sources.join(" ")).not.toMatch(/mplus:/);
+    expect(t.text).not.toMatch(/disaster/i);
+  });
+  it.each(["I'm low on iron", "I'm down to one period a year", "I'm lost about which HRT to choose", "My legs are restless at night", "I'm restless legs at night", "my hand is numb"])("%s is not read as a feeling", async (text) => {
+    const { turns: [t] } = await talk([text]);
+    expect(t.intent).not.toBe("emotional-support");
+  });
+  it("still answers a health question that mentions anger", async () => {
+    const { turns: [t] } = await talk(["Can menopause make you angry and irritable?"]);
+    expect(t.intent).not.toBe("emotional-support");
+  });
+});

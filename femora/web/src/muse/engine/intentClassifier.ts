@@ -11,7 +11,11 @@ export type Focus = "normal" | "causes" | "helps" | "see-care" | "duration" | "g
 
 const FIRST_PERSON = /\b(i|i'm|i'?ve|i'?d|me|my|mine|myself)\b/;
 const ELLIPTICAL = /^(and|but|what about|how about|what if|so|ok so|then|also)\b|^(what helps|what can i do|what can help|what should i do|any tips|anything that helps)\b|\b(is (that|it|this) (normal|bad|serious|common|ok|okay)|should i (be )?worr(y|ied)|why (is|does) (that|it|this)|does (that|it|this) mean|how long (does|will) (that|it|this)|what (causes|helps with) (that|it|this)|(that|it|this) (normal|serious))\b/;
-const PRONOUN_ONLY = /\b(that|it|this|those|them|these)\b/;
+/** Words that name a feeling and nothing else (no "low", "down", "lost" or "empty": those have physical meanings too). */
+const FEELING = String.raw`(angry|angrier|anger|mad|furious|livid|enraged|raging|irritated|annoyed|agitated|resentful|bitter|upset|frustrated|sad|unhappy|miserable|lonely|anxious|nervous|worried sick|panicky|overwhelmed|stressed( out)?|scared|frightened|terrified|afraid|guilty|ashamed|embarrassed|hopeless|helpless|worthless|heartbroken|devastated|depressed|fed up|at my wits'? end|on edge|jealous|envious|restless|bored|empty inside|numb)`;
+/** "Restless" and "numb" are feelings unless the body is mentioned (restless legs, a numb hand). */
+const BODY = /\b(legs?|arms?|hands?|feet|foot|fingers?|toes?|face|lips?|skin|body|muscles?)\b/;
+const PRONOUN_ONLY =/\b(that|it|this|those|them|these)\b/;
 
 export function focusOf(t: string): Focus {
   if (/\b(normal|common|should i (be )?worr|is (that|it|this) bad|serious|concern(ed|ing)?|ok(ay)?\?)\b/.test(t)) return "normal";
@@ -48,6 +52,14 @@ export function classify(raw: string, x: Extraction, hits: Hit[], s: Conversatio
   if (/\b(research|study|studies|evidence|data say|statistics|scientific|science say|trials?|proven|nhanes|swan)\b/.test(t)) { sig.push("research-word"); return r("research", 0.85); }
   if (/\b(my (protein|calcium|food log|steps|blood pressure|bp|weight|mood (this|lately))|how much .* did i (eat|have)|when is my (next )?period|my next period|my (last )?cycles?|my symptoms this)\b/.test(t)) { sig.push("own-data"); return r("personal-data", 0.9); }
   if (firstPerson && /\b(i feel|i'?m feeling|i'?ve been feeling|i'?m so|feel so)\b/.test(t) && /\b(sad|lonely|alone|anxious|overwhelmed|stressed|low|down|lost|scared|frustrated|angry|guilty|ashamed|invisible|empty|worthless|heartbroken|grief|griev)\w*/.test(t)) { sig.push("emotion-first-person"); return r("emotional-support", 0.85); }
+  // "I am angry", "I'm really upset", "it makes me furious", or just "angry": a feeling, not a health topic. Only
+  // unambiguous feeling words here; "I'm low on iron" or "I'm down to one period" must not become a feeling.
+  if ((new RegExp(String.raw`\b(i am|i'?m|im|i'?ve been|i get|i keep getting|makes me|making me)( (so|really|very|just|quite|pretty|getting|feeling|a bit|a little|super|absolutely))* ${FEELING}\b`).test(t))
+    || (words <= 3 && new RegExp(String.raw`^((so|really|very|just|feeling|feel) )*${FEELING}[.!]*$`).test(t))
+    // Short and in the first person, typos and all ("i aqm restless", "me so jealous").
+    || (words <= 4 && /^(i|im|i'm|me|feeling|feel)\b/.test(t) && new RegExp(String.raw`\b${FEELING}[.!]*$`).test(t))) {
+    if (!BODY.test(t)) { sig.push("emotion-stated"); return r("emotional-support", 0.85); }
+  }
   if (elliptical) { sig.push("elliptical-reference"); return r("follow-up", 0.8); }
   if (topicHit >= MIN) {
     const cat = hits[0].entry.category;
