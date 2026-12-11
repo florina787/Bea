@@ -5,6 +5,10 @@
 //  - Otherwise: a helpful clarification that offers the nearest topics.
 import type { ConversationState, Fact, SlotKey } from "./types";
 import { hash, norm } from "./text";
+import { detectSymptoms } from "../menopause/detect";
+import { SYMPTOM_LEXICON } from "../library/symptomLexicon";
+import { symptomById } from "../menopause/ontology";
+import { ALTERNATIVES } from "../menopause/alternatives";
 import { loadHealthLibrary, MEDLINEPLUS_PREFIX, type HealthTopic, type TopicMatch } from "../library/healthLibrary";
 
 export const LISTEN = /\b((just )?(need|want|would like) (to|someone to) (talk|vent|chat|offload|let it out)|need (a|someone to) (chat|talk|listen)|can (i|we) (just )?(talk|vent|chat)|(just )?listen to me|someone to talk to|need to get (this|something|it) off my chest|need a friend)\b/;
@@ -120,6 +124,10 @@ export async function generalHealthReply(text: string, s: ConversationState, fac
       text: `I want to be sure I give you the right information. It might be about ${m.map((x) => x.topic.t.toLowerCase()).join(", or ")}.\nWhich of these is closest, or can you tell me a little more?` };
   }
   const topic = best.topic;
+  // A midlife symptom from Muse's reviewed menopause ontology ("I have dry skin") beats a loosely related MedlinePlus
+  // page ("Skin aging"), unless that page is about the same thing ("Hair loss" for thinning hair).
+  const sym = reviewedSymptom(text, topic);
+  if (sym) return sym;
   // Sympathy only when she describes something she's going through, not for requests ("a schedule for my vitamins").
   const personal = FIRST_PERSON_SYMPTOM.test(t) && SUFFERING.test(t) && !/\b(not|don'?t|no longer|never)\b/.test(t) && !/^(what|how|why|when|where|which|can|could|is|are|do|does|should|will|would|tell me|explain|define|make|create|write|give|plan|help me)\b/.test(t) && !t.endsWith("?");
   const opener = personal ? ["I'm sorry you're dealing with that.", "Thanks for telling me. That sounds uncomfortable.", "That sounds difficult to live with."][(hash(text) + s.turn) % 3] + " " : "";
@@ -139,3 +147,26 @@ export const CLARIFY_FALLBACK: GeneralReply = {
   text: "I'm not sure I've understood yet, and I'd like to get it right. I can talk about periods, menopause, sleep, mood, food and more than 1,000 general health topics, or simply listen.\nCould you tell me a little more, in a few words, about what's going on?",
   suggestions: ["My periods have changed", "I'm not sleeping well", "I just need to talk", "What is perimenopause?"],
 };
+
+/** The reviewed ontology's own words for a symptom she describes, when the MedlinePlus match is about something else. */
+export function reviewedSymptom(text: string, topic?: HealthTopic): GeneralReply | null {
+  // Only when she describes her own symptom ("I have dry skin"), not a question that happens to use a word ("why is the sky blue?").
+  const n = norm(text);
+  if (!/\b(i|i'm|im|i've|my|me)\b/.test(n) || /^(why|what|how|who|when|where|which|is|are|does|do|can)\b/.test(n) && !/\b(my|i|me)\b/.test(n)) return null;
+  const found = detectSymptoms(text).present.map(symptomById).filter(Boolean);
+  if (found.length !== 1) return null;
+  const sy = found[0]!;
+  const title = (topic?.t ?? "").toLowerCase();
+  const t = n;
+  // The same thing: the page's title names the symptom, or she used a phrase curated for that page ("low libido").
+  const curated = !!topic && [...(SYMPTOM_LEXICON.find(([ti]) => ti === topic.t)?.[1] ?? []), ...topic.a.map((a) => a.toLowerCase()), title].some((p) => p.length > 3 && t.includes(p));
+  const same = curated || (!!topic && [sy.name, sy.id.replace(/-/g, " "), ...sy.synonyms].some((w) => w.length > 3 && (title.includes(w.toLowerCase()) || w.toLowerCase().includes(title))));
+  if (same) return null;
+  const alts = sy.alternatives.map((id) => ALTERNATIVES.find((a) => a.id === id)?.name).filter(Boolean).slice(0, 3) as string[];
+  const parts = [`Here's what Muse's reviewed menopause guide says about **${sy.name.toLowerCase()}**:`, `${sy.explanation} ${sy.stageContext}`, sy.evidenceNote,
+    alts.length ? `Other things that can cause it include: ${alts.map((a) => a.toLowerCase()).join(", ")}.` : "",
+    "This is general information, not a diagnosis. If it's new, severe, getting worse or worrying you, please talk to a clinician."].filter(Boolean);
+  const altSources = sy.alternatives.flatMap((id) => ALTERNATIVES.find((a) => a.id === id)?.sources ?? []);
+  return { kind: "topic", confidence: "high", text: parts.join("\n\n"), sources: [...new Set([...sy.sources, ...altSources])],
+    suggestions: ["Help me understand my symptoms", "What else could explain this?", "Prepare a summary for my doctor"] };
+}

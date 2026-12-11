@@ -114,8 +114,21 @@ export function correctTypos(text: string): string {
     if (/^\s+$/.test(t) || !t) return t;
     const m = t.match(/^([^A-Za-z']*)([A-Za-z']+)([^A-Za-z']*)$/);
     if (!m) return t;
-    const lower = m[2].toLowerCase(); const f = fixWord(lower);
+    const lower = m[2].toLowerCase();
+    const sp = splitJoined(lower);
+    if (sp) return m[1] + sp + m[3];
+    const f = fixWord(lower);
     return f === lower ? t : m[1] + f + m[3];
   }).join("");
   return fixed;
+}
+
+/** Two words run together ("hairfall", "backpain", "sleepproblems"): split when both halves are real words. */
+export function splitJoined(w: string): string | null {
+  if (w.length < 7 || known(w)) return null;
+  for (let i = 3; i <= w.length - 3; i++) {
+    const a = w.slice(0, i), b = w.slice(i);
+    if (VOCAB.has(a) && VOCAB.has(b)) return `${a} ${b}`;
+  }
+  return null;
 }

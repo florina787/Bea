@@ -30,6 +30,9 @@ class MuseRequest(Strict):
     grounding: list[Grounding] = Field(default_factory=list, max_length=4)
     draft: str = Field(max_length=4000)
     followUp: str | None = Field(default=None, max_length=400)
+    # "rewrite": improve a reviewed draft (numbers must come from the request). "open": the reviewed library has no
+    # answer, so the model answers in its own words; doses and links are refused, and the UI labels it "not reviewed".
+    mode: Literal["rewrite", "open"] = "rewrite"
 
 
 class InferenceStatus(BaseModel):

@@ -395,3 +395,54 @@ def test_killswitch_ignores_malformed_messages():
     c = killswitch_app({"bindings": []}, [])
     r = c.post("/v1/killswitch/budget", json={"message": {"data": "!!!"}}, headers={"Authorization": "Bearer push-token-push-token"})
     assert r.status_code == 204
+
+
+def test_warm_requires_sign_in_generates_nothing_and_is_throttled():
+    calls: list = []
+    c = app_with(ollama(["Hi."], calls=calls))
+    assert c.post("/v1/muse/warm", headers={"Origin": ORIGIN}).status_code == 401
+    assert calls == []
+    r = c.post("/v1/muse/warm", headers=AUTH)
+    assert r.status_code == 202 and r.json()["warming"] is True
+    r2 = c.post("/v1/muse/warm", headers=AUTH)
+    assert r2.status_code == 202 and r2.json()["warming"] is False
+    assert calls == ["/api/version"]          # one cheap request, no chat, no tokens
+
+
+def test_warm_is_off_when_the_kill_switch_is_off():
+    calls: list = []
+    c = app_with(ollama(["Hi."], calls=calls), hosted_inference_enabled=False)
+    assert c.post("/v1/muse/warm", headers=AUTH).status_code == 503 and calls == []
+
+
+OPEN = {"system": "You are Muse.", "summary": "", "recent": [{"role": "user", "text": f"Why is the sky blue? {SECRET_TEXT}"}],
+        "grounding": [], "draft": "", "mode": "open"}
+
+
+def test_open_answer_streams_with_its_own_rules_and_allows_plain_numbers():
+    calls: list = []
+    c = app_with(ollama(["The sky looks blue because air scatters blue light more than red. ", "This was explained in the 1870s."], calls=calls), )
+    ev = events(c.post("/v1/muse/respond", json=OPEN, headers=AUTH).text)
+    assert [e for e, _ in ev] == ["meta", "delta", "delta", "done"]
+    system = calls[-1]["messages"][0]["content"]
+    assert "Never give a medicine dose" in system and "reviewed library has no answer" in system
+
+
+@pytest.mark.parametrize("bad", ["Take 500 mg of ibuprofen.", "Try two tablets at night.", "Use it twice a day.", "See www.example.com for more.",
+                                 "Take it every 6 hours."])
+def test_open_answer_refuses_doses_and_links(bad):
+    c = app_with(ollama(["Here is some general information. ", bad]))
+    ev = events(c.post("/v1/muse/respond", json=OPEN, headers=AUTH).text)
+    assert ev[-1][0] == "error" and ev[-1][1]["code"] == "DOSE_OR_LINK_NOT_ALLOWED"
+
+
+def test_rewrite_mode_is_the_default_and_keeps_the_number_check():
+    assert MuseRequest(**{k: v for k, v in OPEN.items() if k != "mode"}).mode == "rewrite"
+    c = app_with(ollama(["It lasts 9 minutes."]))
+    ev = events(c.post("/v1/muse/respond", json=BODY, headers=AUTH).text)
+    assert ev[-1][1]["code"] == "NUMBER_NOT_IN_EVIDENCE"
+
+
+def test_unknown_mode_is_rejected():
+    c = app_with(ollama(["Hi."]))
+    assert c.post("/v1/muse/respond", json={**OPEN, "mode": "anything"}, headers=AUTH).status_code == 422

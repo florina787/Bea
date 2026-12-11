@@ -68,7 +68,7 @@ export const WELLBEING: KnowledgeEntry[] = [
   },
   {
     id: "low-mood", title: "Low mood", category: "emotional",
-    patterns: ["low mood", "feeling low", "feel low", "depressed", "depression", "sad all the time", "feel sad", "feeling down", "hopeless", "no motivation", "crying", "tearful", "empty"],
+    patterns: ["low mood", "feeling low", "feel low", "depressed", "depression", "sad all the time", "feel sad", "feeling down", "hopeless", "no motivation", "crying", "cry a lot", "i cry", "keep crying", "tearful", "empty"],
     short: "Low mood is common and can be affected by stress, life events, sleep and hormonal changes, including perimenopause.",
     detail: [
       "If low mood lasts more than two weeks, or you've lost interest in things you usually enjoy, it's worth talking to a clinician. Depression is common and treatable.",

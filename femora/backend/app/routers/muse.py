@@ -18,7 +18,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..config import Settings
-from ..inference import SentenceGate, Ungrounded, allowed_numbers, messages_for
+from ..inference import SentenceGate, Ungrounded, Unsafe, allowed_numbers, messages_for
 from ..quota import Quotas
 from ..llm import LlmClient, LlmError, Stats
 from ..schemas import InferenceStatus, MuseRequest
@@ -62,6 +62,33 @@ def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | Non
     def status() -> InferenceStatus:
         return status_for(settings)
 
+    warm_state = {"at": 0.0}
+
+    @router.post("/warm", status_code=202)
+    async def warm(request: Request):
+        """Starts the private model's instance while she types, so her first reply doesn't wait for a cold start.
+        Sign-in is required (no anonymous wake-ups); nothing is generated and no quota is used. At most one wake-up
+        call per API instance per minute reaches the model service."""
+        rid = request.state.request_id
+        if not settings.cloud_ready or llm is None:
+            return _fallback(503, DISABLED["code"], DISABLED["message"], rid)
+        require_user(request)
+        now = time.monotonic()
+        if now - warm_state["at"] < 60:
+            return JSONResponse(status_code=202, content={"warming": False, "recent": True})
+        warm_state["at"] = now
+
+        async def ping() -> None:
+            try:
+                await llm.version()     # any request starts the instance; its entrypoint loads the model
+            except Exception:           # noqa: BLE001 - a failed wake-up only means the first reply is slower
+                warm_state["at"] = 0.0
+        t = asyncio.get_running_loop().create_task(ping())
+        pending.add(t)
+        t.add_done_callback(pending.discard)
+        log.info("inference", extra={"event": "warm", "request_id": rid})
+        return JSONResponse(status_code=202, content={"warming": True})
+
     @router.post("/respond")
     async def respond(body: MuseRequest, request: Request):
         rid = request.state.request_id
@@ -74,11 +101,12 @@ def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | Non
             log.info("inference", extra={"event": "inference_denied", "request_id": rid, "code": denied.code, "user_bucket": user.bucket})
             return _fallback(503 if denied.code == "QUOTA_UNAVAILABLE" else 429, denied.code, denied.message, rid, denied.retry_after)
         allowed = allowed_numbers(body)
+        open_answer = body.mode == "open"
         messages = messages_for(body)
         del body
 
         async def stream() -> AsyncIterator[bytes]:
-            gate, stats, outcome, chars = SentenceGate(allowed), Stats(), "client_closed", 0
+            gate, stats, outcome, chars = SentenceGate(allowed, open_answer), Stats(), "client_closed", 0
             started = time.monotonic()
             try:
                 yield _sse("meta", {"request_id": rid, "model": settings.llm_model})
@@ -101,13 +129,16 @@ def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | Non
             except Ungrounded:
                 outcome = "NUMBER_NOT_IN_EVIDENCE"
                 yield _sse("error", {"code": outcome, "message": "The cloud reply included a number that isn't in FEMORA's reviewed knowledge, so it wasn't used.", "fallback": "local"})
+            except Unsafe:
+                outcome = "DOSE_OR_LINK_NOT_ALLOWED"
+                yield _sse("error", {"code": outcome, "message": "The cloud answer included a medicine dose or a link, so it wasn't used.", "fallback": "local"})
             except LlmError as e:
                 outcome = e.code
                 yield _sse("error", {"code": e.code, "message": "The cloud model couldn't answer. Muse will answer on this device.", "fallback": "local"})
             finally:
                 charge(time.monotonic() - started)
                 quotas.release(user.sub)
-                log.info("inference", extra={"event": "inference", "request_id": rid, "code": outcome, "user_bucket": user.bucket,
+                log.info("inference", extra={"event": "inference", "request_id": rid, "code": outcome, "mode": "open" if open_answer else "rewrite", "user_bucket": user.bucket,
                                              "sentences": gate.released, "chars_out": chars, **{k: v for k, v in stats.public().items() if k != "done_reason"}})
 
         return StreamingResponse(stream(), media_type="text/event-stream", headers=SSE_HEADERS)

@@ -106,6 +106,15 @@ export function backendProvider(url = BACKEND_URL, allowed: () => boolean = () =
       return { ok: r.ok, detail: r.ok ? "Backend reachable." : `Backend answered ${r.status}.` };
     },
     stream,
+    /** Wakes the private model while she types. Sends only her sign-in, no conversation text. Errors are ignored. */
+    async warm() {
+      const token = idToken();
+      if (!gate() || !token) return;
+      try {
+        await fetcher(`${url}/v1/muse/warm`, { method: "POST", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+          headers: { Authorization: `Bearer ${token}` } });
+      } catch { /* a missed wake-up only means a slower first reply */ }
+    },
     async generate(req, signal) {
       let text = "";
       for await (const piece of stream(req, signal)) text += piece;

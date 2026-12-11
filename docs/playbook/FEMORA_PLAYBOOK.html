@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="dcterms.date" content="2026-12-11" />
+  <title>FEMORA Architecture &amp; Delivery Playbook</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">body{font-family:Georgia,'Times New Roman',serif;color:#1c1a17;max-width:900px;margin:0 auto;padding:24px;line-height:1.5;font-size:11pt}
+h1{font-size:20pt;border-bottom:2px solid #7c5f2b;padding-bottom:4px;margin-top:28px;page-break-after:avoid}
+h2{font-size:14pt;color:#3f5139;margin-top:20px;page-break-after:avoid}
+header h1.title{font-size:28pt;border:none;margin-bottom:0} .subtitle{font-size:13pt;color:#5a544b;margin-top:4px} .date{color:#7c5f2b}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:9.2pt;page-break-inside:auto} tr{page-break-inside:avoid}
+th,td{border:1px solid #d9d2c4;padding:5px 7px;vertical-align:top;text-align:left} th{background:#f4f1ea}
+pre{background:#f7f5f0;border:1px solid #e3ddd0;padding:10px;font-size:7.4pt;line-height:1.25;overflow-x:auto;white-space:pre;page-break-inside:avoid}
+code{font-family:Menlo,Consolas,monospace;font-size:8.8pt} p code,td code,li code{background:#f4f1ea;padding:0 3px;border-radius:3px}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">FEMORA Architecture &amp; Delivery Playbook</h1>
+<p class="subtitle">What was built, how it runs on Google Cloud, what it
+costs, Epic, challenges, and the road to iPhone, Apple Watch and
+wearables</p>
+<p class="date">11 December 2026</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#summary" id="toc-summary">1. Summary</a></li>
+<li><a href="#architecture-the-main-focus" id="toc-architecture-the-main-focus">2. Architecture (the main
+focus)</a>
+<ul>
+<li><a href="#architecture-at-a-glance" id="toc-architecture-at-a-glance">2.1 Architecture at a glance</a></li>
+<li><a href="#system-context" id="toc-system-context">2.2 System
+context</a></li>
+<li><a href="#life-of-a-muse-message-cloud-reply" id="toc-life-of-a-muse-message-cloud-reply">2.3 Life of a Muse message
+(cloud reply)</a></li>
+<li><a href="#data-architecture-and-privacy-boundaries" id="toc-data-architecture-and-privacy-boundaries">2.4 Data architecture
+and privacy boundaries</a></li>
+<li><a href="#security-architecture" id="toc-security-architecture">2.5
+Security architecture</a></li>
+<li><a href="#delivery-architecture-cicd" id="toc-delivery-architecture-cicd">2.6 Delivery architecture
+(CI/CD)</a></li>
+<li><a href="#architecture-decisions-and-why" id="toc-architecture-decisions-and-why">2.7 Architecture decisions and
+why</a></li>
+<li><a href="#target-architecture-next-accounts-iphone-apple-watch-wearables" id="toc-target-architecture-next-accounts-iphone-apple-watch-wearables">2.8
+Target architecture (next): accounts, iPhone, Apple Watch,
+wearables</a></li>
+</ul></li>
+<li><a href="#what-has-been-built-step-by-step" id="toc-what-has-been-built-step-by-step">3. What has been built, step
+by step</a>
+<ul>
+<li><a href="#step-1-the-web-app-local-first" id="toc-step-1-the-web-app-local-first">Step 1: The web app,
+local-first</a></li>
+<li><a href="#step-2-muses-engine-safe-by-design" id="toc-step-2-muses-engine-safe-by-design">Step 2: Muse’s engine, safe
+by design</a></li>
+<li><a href="#step-3-the-google-cloud-foundation" id="toc-step-3-the-google-cloud-foundation">Step 3: The Google Cloud
+foundation</a></li>
+<li><a href="#step-4-how-the-llm-was-brought-up-on-google-cloud" id="toc-step-4-how-the-llm-was-brought-up-on-google-cloud">Step 4: How
+the LLM was brought up on Google Cloud</a></li>
+<li><a href="#step-5-sign-in-limits-and-the-kill-switch" id="toc-step-5-sign-in-limits-and-the-kill-switch">Step 5: Sign-in,
+limits and the kill switch</a></li>
+<li><a href="#step-6-connecting-the-public-website-to-the-cloud" id="toc-step-6-connecting-the-public-website-to-the-cloud">Step 6:
+Connecting the public website to the cloud</a></li>
+<li><a href="#step-7-quality-assurance-and-the-11-december-release" id="toc-step-7-quality-assurance-and-the-11-december-release">Step 7:
+Quality assurance and the 11 December release</a></li>
+</ul></li>
+<li><a href="#google-cloud-services-in-use" id="toc-google-cloud-services-in-use">4. Google Cloud services in
+use</a></li>
+<li><a href="#money-how-it-runs-at-0" id="toc-money-how-it-runs-at-0">5.
+Money: how it runs at $0</a>
+<ul>
+<li><a href="#why-it-costs-nothing-today" id="toc-why-it-costs-nothing-today">Why it costs nothing today</a></li>
+<li><a href="#expected-monthly-cost-prices-checked-on-googles-pricing-pages-8-dec-2026" id="toc-expected-monthly-cost-prices-checked-on-googles-pricing-pages-8-dec-2026">Expected
+monthly cost (prices checked on Google’s pricing pages, 8 Dec
+2026)</a></li>
+<li><a href="#the-spending-guard-rails-layered" id="toc-the-spending-guard-rails-layered">The spending guard-rails
+(layered)</a></li>
+</ul></li>
+<li><a href="#epic-mychart-integration" id="toc-epic-mychart-integration">6. Epic (MyChart) integration</a>
+<ul>
+<li><a href="#what-has-been-done" id="toc-what-has-been-done">What has
+been done</a></li>
+<li><a href="#whats-left-to-switch-epic-on-sandbox" id="toc-whats-left-to-switch-epic-on-sandbox">What’s left to switch Epic
+on (sandbox)</a></li>
+</ul></li>
+<li><a href="#challenges-we-faced-and-how-we-solved-them" id="toc-challenges-we-faced-and-how-we-solved-them">7. Challenges we
+faced, and how we solved them</a></li>
+<li><a href="#next-steps-iphone-apple-watch-and-wearables" id="toc-next-steps-iphone-apple-watch-and-wearables">8. Next steps:
+iPhone, Apple Watch and wearables</a>
+<ul>
+<li><a href="#phase-a-foundations-needed-for-any-app-24-weeks" id="toc-phase-a-foundations-needed-for-any-app-24-weeks">Phase A:
+foundations needed for any app (2–4 weeks)</a></li>
+<li><a href="#phase-b-iphone-app-48-weeks" id="toc-phase-b-iphone-app-48-weeks">Phase B: iPhone app (4–8
+weeks)</a></li>
+<li><a href="#phase-c-apple-watch-36-weeks-after-the-iphone-app" id="toc-phase-c-apple-watch-36-weeks-after-the-iphone-app">Phase C:
+Apple Watch (3–6 weeks after the iPhone app)</a></li>
+<li><a href="#phase-d-android-wear-os-and-other-wearables" id="toc-phase-d-android-wear-os-and-other-wearables">Phase D: Android,
+Wear OS and other wearables</a></li>
+<li><a href="#phase-e-production-on-google-cloud" id="toc-phase-e-production-on-google-cloud">Phase E: production on
+Google Cloud</a></li>
+</ul></li>
+<li><a href="#where-everything-lives" id="toc-where-everything-lives">9.
+Where everything lives</a>
+<ul>
+<li><a href="#emergency-off-switches" id="toc-emergency-off-switches">Emergency off switches</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="summary">1. Summary</h1>
+<p>FEMORA is a women’s-health companion for perimenopause, menopause and
+the years around them. Its assistant, <strong>Muse</strong>, answers
+questions, tracks symptoms and cycles, logs food, manages medication and
+check-up reminders, and routes emergencies to real help.</p>
+<p>Where it stands on 11 December 2026:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Public website and app</td>
+<td>Live at <strong>https://florina787.github.io/Bea/</strong> (GitHub
+Pages, free)</td>
+</tr>
+<tr class="even">
+<td>Muse on the device</td>
+<td>Works for everyone, offline, with no AI model: a reviewed knowledge
+engine plus safety rules</td>
+</tr>
+<tr class="odd">
+<td>Muse in the cloud</td>
+<td><strong>Qwen3-VL 2B</strong> runs privately on <strong>Google Cloud
+Run</strong> in Montréal. Anyone with a Google account can use it after
+signing in (10 replies per person per day)</td>
+</tr>
+<tr class="even">
+<td>Backend API</td>
+<td><code>femora-api-staging</code> on Cloud Run: sign-in checks, usage
+limits, the model relay, a budget kill switch</td>
+</tr>
+<tr class="odd">
+<td>Epic (MyChart) records</td>
+<td>Sandbox connector built and tested against a mock Epic. Not yet
+switched on in Google Cloud; the app shows a labelled synthetic
+sample</td>
+</tr>
+<tr class="even">
+<td>Spending target</td>
+<td><strong>$0 out of pocket</strong>. Free tiers, a $10/month hard
+ceiling in the app and an automatic kill switch</td>
+</tr>
+<tr class="odd">
+<td>Quality</td>
+<td>627 automated tests passing; full browser QA on 11 Dec 2026; live
+emergency-safety checks passing after the 11 Dec deploy</td>
+</tr>
+<tr class="even">
+<td>Code</td>
+<td>Repository <code>florina787/Bea</code>, branch
+<code>feature/femora-remote-inference</code>, pull request #10 (not
+merged)</td>
+</tr>
+</tbody>
+</table>
+<h1 id="architecture-the-main-focus">2. Architecture (the main
+focus)</h1>
+<h2 id="architecture-at-a-glance">2.1 Architecture at a glance</h2>
+<p>FEMORA has four layers. Each one works without the layers below it:
+if the cloud is off, the app and Muse still work on the device.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Runs on</th>
+<th>Responsibility</th>
+<th>Stores personal data?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>1. Client</strong></td>
+<td>The user’s browser (phone or desktop), GitHub Pages hosting</td>
+<td>User interface, all trackers, Muse’s safety rules and knowledge
+engine, the user’s records</td>
+<td>Yes, <strong>only in that browser</strong> (local storage / session
+storage)</td>
+</tr>
+<tr class="even">
+<td><strong>2. Edge API</strong></td>
+<td>Google Cloud Run <code>femora-api-staging</code> (Montréal)</td>
+<td>Google sign-in checks, usage limits, the compute meter, the model
+relay, the number check, the Epic connector</td>
+<td>No conversation content. Only hashed daily counters</td>
+</tr>
+<tr class="odd">
+<td><strong>3. Inference</strong></td>
+<td>Google Cloud Run <code>femora-llm-staging</code> (private)</td>
+<td>Qwen3-VL 2B on Ollama (CPU): rewrites Muse’s reviewed answer</td>
+<td>Nothing</td>
+</tr>
+<tr class="even">
+<td><strong>4. Control and operations</strong></td>
+<td>Firestore, Pub/Sub, Billing Budgets, <code>femora-killswitch</code>,
+IAM, Workload Identity Federation, Artifact Registry, Cloud Logging,
+GitHub Actions</td>
+<td>Limits, budget enforcement, keyless deployment, images,
+metadata-only logs</td>
+<td>Counters (deleted after 3 days) and the monthly meter (62 days)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="system-context">2.2 System context</h2>
+<pre><code>                         +-------------------------------+
+                         |     User (phone / laptop)     |
+                         +---------------+---------------+
+                                         |
+                    HTTPS (static files) |  Google sign-in (Google Identity Services)
+                                         v
++-------------------------+    +---------+--------------------------------------------+
+| GitHub (florina787/Bea) |    |  BROWSER APP (React + Vite + TypeScript)             |
+|  - source code          |---&gt;|  - Trackers: Journey, Food, Planner, Body, Joy Map,  |
+|  - GitHub Actions CI/CD |    |    Guardian, MedScan, Discover, Sisterhood map       |
+|  - GitHub Pages hosting |    |  - Muse engine: spelling -&gt; SAFETY RULES -&gt; retrieval|
++-----------+-------------+    |    -&gt; reviewed draft -&gt; (optional) model rewrite     |
+            |                  |  - Records: browser local storage only               |
+            | keyless deploy   +---------+--------------------------------------------+
+            | (Workload                  | HTTPS + Google ID token (only if the user
+            |  Identity                  | signed in AND opted in)
+            |  Federation)               v
+            |        +-------------------+--------------------- Google Cloud, femora-516922, Montréal --+
+            +-------&gt;|  Cloud Run: femora-api-staging (FastAPI)                                         |
+                     |   kill switch -&gt; verify Google token -&gt; limits (Firestore) -&gt; relay -&gt; number    |
+                     |   check -&gt; stream reply (Server-Sent Events)                                     |
+                     |        |  Google-signed service-to-service token                                 |
+                     |        v                                                                         |
+                     |  Cloud Run: femora-llm-staging (PRIVATE)  Ollama + Qwen3-VL 2B, 8 vCPU/16 GiB     |
+                     |                                                                                  |
+                     |  Firestore: daily counters + monthly meter   Artifact Registry: images           |
+                     |  Billing Budget -&gt; Pub/Sub -&gt; Cloud Run: femora-killswitch (removes model access) |
+                     |  Cloud Logging: metadata only   Cloud Storage: Terraform state                   |
+                     +----------------------------------------------------------------------------------+
+                                         |
+                                         | (Epic connector, built, not yet switched on)
+                                         v
+                     Epic sandbox (fhir.epic.com): SMART on FHIR OAuth + FHIR R4 APIs</code></pre>
+<h2 id="life-of-a-muse-message-cloud-reply">2.3 Life of a Muse message
+(cloud reply)</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Where</th>
+<th>What happens</th>
+<th>If it fails</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Browser</td>
+<td>The user types. The <strong>original text stays on screen</strong>;
+a corrected copy is used internally</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Browser</td>
+<td><strong>Safety rules</strong> run first. An emergency, crisis or
+abuse message is answered immediately with real-help steps and sources,
+and is <strong>never sent to a model</strong></td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Browser</td>
+<td>Retrieval from reviewed knowledge and MedlinePlus builds a
+<strong>reviewed draft</strong> with sources</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Browser</td>
+<td>If signed in <strong>and</strong> opted in, the draft plus recent
+turns are sent over HTTPS with the Google ID token (no cookies, no
+referrer)</td>
+<td>Not signed in or not opted in: the draft is shown as is</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>API</td>
+<td><strong>Kill switch</strong> checked
+(<code>FEMORA_HOSTED_INFERENCE=on</code>)</td>
+<td>Off → refused; the browser shows the draft</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>API</td>
+<td><strong>Google token verified</strong>: signature, issuer, audience,
+expiry, verified e-mail</td>
+<td>401 → the draft is shown</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>API</td>
+<td><strong>Limits</strong> reserved atomically in Firestore: 10 per
+person per day, 200 in total, the monthly meter</td>
+<td>Limit reached → the draft is shown</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>API → model</td>
+<td>Calls the private model service with a Google-signed service token;
+streams tokens back</td>
+<td>Model down or access removed → the draft is shown</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>API</td>
+<td><strong>Number check</strong>: a sentence containing a number not
+found in the evidence is held back</td>
+<td>The sentence is dropped</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Browser</td>
+<td>The reply streams in, labelled with its sources and “made by”;
+nothing is stored on the server</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>The result: the <strong>worst case is the reviewed on-device
+answer</strong>, never a raw, unchecked model output.</p>
+<h2 id="data-architecture-and-privacy-boundaries">2.4 Data architecture
+and privacy boundaries</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Data</th>
+<th>Location</th>
+<th>Who can read it</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Health records (journey, symptoms, food, meds, body, Joy Map,
+Guardian contacts)</td>
+<td>Browser <code>localStorage</code> (prefix
+<code>femora:v1:</code>)</td>
+<td>Only that browser profile</td>
+<td>Until the user deletes it (Settings → Delete all my data)</td>
+</tr>
+<tr class="even">
+<td>Muse conversations</td>
+<td>Browser <code>sessionStorage</code> (default) or
+<code>localStorage</code> (if history is on)</td>
+<td>Only that browser</td>
+<td>Tab lifetime, or until deleted</td>
+</tr>
+<tr class="odd">
+<td>Google sign-in token</td>
+<td>Browser <code>sessionStorage</code></td>
+<td>Sent only to the FEMORA API</td>
+<td>≤ 1 hour</td>
+</tr>
+<tr class="even">
+<td>Usage counters</td>
+<td>Firestore (Montréal), keyed by a SHA-256 hash of the Google ID</td>
+<td>API service account only</td>
+<td>3 days (TTL)</td>
+</tr>
+<tr class="odd">
+<td>Monthly compute meter</td>
+<td>Firestore</td>
+<td>API service account</td>
+<td>62 days (TTL)</td>
+</tr>
+<tr class="even">
+<td>Conversation text on the server</td>
+<td><strong>Never stored</strong>; only passed through to the model in
+memory</td>
+<td>—</td>
+<td>Request duration</td>
+</tr>
+<tr class="odd">
+<td>Logs</td>
+<td>Cloud Logging: request ID, status, timings, token counts, hashed
+user</td>
+<td>Project owners</td>
+<td>30 days (default bucket)</td>
+</tr>
+<tr class="even">
+<td>Epic tokens <em>(when switched on)</em></td>
+<td>Firestore, <strong>encrypted with Cloud KMS</strong></td>
+<td>API service account</td>
+<td>Session TTL; deleted on Disconnect</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security-architecture">2.5 Security architecture</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Control</th>
+<th>Implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Identity</td>
+<td>Google Identity Services. The API verifies RS256 signatures against
+Google’s certificates; key rotation is handled; it fails closed</td>
+</tr>
+<tr class="even">
+<td>Least privilege</td>
+<td>Separate service accounts per service. The API is the only caller of
+the model. The kill switch has a custom role with exactly 2
+permissions</td>
+</tr>
+<tr class="odd">
+<td>No keys</td>
+<td>GitHub → Google Cloud through Workload Identity Federation (OIDC);
+no JSON keys exist</td>
+</tr>
+<tr class="even">
+<td>Network</td>
+<td>The model and kill-switch services are not public (no
+<code>allUsers</code>); the deploy job checks they answer 403 without a
+token</td>
+</tr>
+<tr class="odd">
+<td>Browser</td>
+<td>Strict Content Security Policy (only the FEMORA API and Google
+sign-in); no <code>dangerouslySetInnerHTML</code>; external links
+<code>noreferrer</code></td>
+</tr>
+<tr class="even">
+<td>API</td>
+<td>CORS allow-list (the GitHub Pages origin only); strict request
+schema; 16 KB body limit; 384-token output cap; rate limits</td>
+</tr>
+<tr class="odd">
+<td>Supply chain</td>
+<td>Pinned SHA-256 for every model file and the Ollama archive;
+dependency audits (<code>npm audit</code>, <code>pip-audit</code>)
+clean; CI scans the build for secrets</td>
+</tr>
+<tr class="even">
+<td>Infrastructure as code</td>
+<td>Terraform with policy tests (no public model, every grant scoped);
+the owner approves every plan</td>
+</tr>
+<tr class="odd">
+<td>Cost safety</td>
+<td>Daily limits → monthly meter → budget alerts → automatic kill switch
+→ one-instance ceiling → manual switch</td>
+</tr>
+</tbody>
+</table>
+<h2 id="delivery-architecture-cicd">2.6 Delivery architecture
+(CI/CD)</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Workflow</th>
+<th>Trigger</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>femora-web-ci.yml</code></td>
+<td>Every push / pull request</td>
+<td>Type check, 456 web tests, build, secret scan</td>
+</tr>
+<tr class="even">
+<td><code>femora-gcp.yml</code> “FEMORA API (GCP Cloud Run)”</td>
+<td>Owner-approved run</td>
+<td>Tests, Terraform tests, builds and deploys the API with a smoke test
+before traffic moves</td>
+</tr>
+<tr class="odd">
+<td><code>femora-inference.yml</code> “FEMORA inference (GCP)”</td>
+<td>Manual, owner-approved</td>
+<td>Builds and verifies the model image, deploys the model and kill
+switch, checks they’re private, benchmarks</td>
+</tr>
+<tr class="even">
+<td><code>femora-pages.yml</code> “FEMORA deploy to GitHub Pages”</td>
+<td>Manual, owner-approved</td>
+<td>Builds the website with the public backend URL and client ID,
+verifies the CSP, publishes</td>
+</tr>
+</tbody>
+</table>
+<p>Every production-affecting step needs the owner’s approval in the
+<code>gcp-staging</code> GitHub environment.</p>
+<h2 id="architecture-decisions-and-why">2.7 Architecture decisions and
+why</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Decision</th>
+<th>Alternatives considered</th>
+<th>Why this one</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Local-first</strong> (records in the browser)</td>
+<td>Server database (Cloud SQL)</td>
+<td>$0 (Cloud SQL has no free tier), maximum privacy, works offline.
+Trade-off: no sync between devices yet</td>
+</tr>
+<tr class="even">
+<td><strong>Deterministic engine + safety rules before any
+model</strong></td>
+<td>Let the LLM answer everything</td>
+<td>Predictable, sourced, safe answers; the model can only rephrase</td>
+</tr>
+<tr class="odd">
+<td><strong>Qwen3-VL 2B on Cloud Run CPU</strong></td>
+<td>Paid AI APIs; GPU instances; a bigger Qwen</td>
+<td>Open licence, no per-token fees, no GPU quota, measured fast enough
+(2.9 s replies)</td>
+</tr>
+<tr class="even">
+<td><strong>Scale to zero, max 1 instance</strong></td>
+<td>Always-on servers</td>
+<td>No idle cost; hard ceiling on spend</td>
+</tr>
+<tr class="odd">
+<td><strong>Firestore for counters only</strong></td>
+<td>No persistence; Cloud SQL</td>
+<td>Free tier, survives restarts, TTL cleanup</td>
+</tr>
+<tr class="even">
+<td><strong>Montréal region</strong></td>
+<td>us-central1 (cheaper Tier 1)</td>
+<td>Keeps data in Canada (PIPEDA, Québec Law 25)</td>
+</tr>
+<tr class="odd">
+<td><strong>Terraform + keyless CI</strong></td>
+<td>Console clicks; service-account keys</td>
+<td>Reviewable, repeatable, no leaked keys</td>
+</tr>
+</tbody>
+</table>
+<h2 id="target-architecture-next-accounts-iphone-apple-watch-wearables">2.8
+Target architecture (next): accounts, iPhone, Apple Watch,
+wearables</h2>
+<pre><code> iPhone app (Capacitor or SwiftUI) &lt;--&gt; Apple Watch app (watchOS)
+   |  HealthKit (cycle, sleep, HR, HRV, wrist temperature, steps, BP)
+   |  On-device Muse engine (+ optional small Qwen via MLX / Core ML)
+   |
+   +--&gt; Sign in (Google / Sign in with Apple) --&gt; Firebase Auth / Identity Platform
+   +--&gt; Encrypted per-user sync ---------------&gt; Firestore (security rules: owner-only)
+   +--&gt; Push (reminders, Guardian check-ins) &lt;-- Firebase Cloud Messaging / APNs
+   +--&gt; Cloud replies --------------------------&gt; femora-api (Cloud Run) --&gt; femora-llm (Qwen)
+   +--&gt; Health records -------------------------&gt; Epic connector (SMART on FHIR, KMS-encrypted tokens)
+
+ Android app + Wear OS --&gt; Health Connect ----&gt; same backend
+ Oura / Fitbit / Garmin / Whoop / Withings --&gt; OAuth --&gt; Cloud Run &quot;ingest&quot; service --&gt; Firestore</code></pre>
+<h1 id="what-has-been-built-step-by-step">3. What has been built, step
+by step</h1>
+<h2 id="step-1-the-web-app-local-first">Step 1: The web app,
+local-first</h2>
+<ul>
+<li>React, Vite and TypeScript, published by GitHub Pages through a
+manual, owner-approved workflow (<code>femora-pages.yml</code>).</li>
+<li>Every user’s records stay in <strong>their own browser</strong>
+(local storage): journey, symptoms, food, reminders, Joy Map, Guardian
+contacts. Nothing goes to a server unless the user turns on a cloud
+feature.</li>
+<li>Modules:</li>
+</ul>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Module</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Talk to Muse</td>
+<td>Conversation, history, export</td>
+</tr>
+<tr class="even">
+<td>Menopause Journey</td>
+<td>Cycle calendar, symptoms, doctor-ready summary</td>
+</tr>
+<tr class="odd">
+<td>MedScan</td>
+<td>Lab results checked against the report’s own range; symptom
+checker</td>
+</tr>
+<tr class="even">
+<td>Food &amp; nutrition</td>
+<td>Meals from many cuisines, natural-language logging</td>
+</tr>
+<tr class="odd">
+<td>Body, movement &amp; mind</td>
+<td>Health dashboard with 14 measures</td>
+</tr>
+<tr class="even">
+<td>Health planner</td>
+<td>Medications, supplements, check-ups</td>
+</tr>
+<tr class="odd">
+<td>Guardian</td>
+<td>Emergency call, SOS drafts, check-ins</td>
+</tr>
+<tr class="even">
+<td>Global Sisterhood</td>
+<td>Map of 15 verified organisations</td>
+</tr>
+<tr class="odd">
+<td>Others</td>
+<td>Discover, Connections, Joy Map, Help centre, Settings with data
+export and deletion</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Responsive on phones. Works offline. 0 automated WCAG 2.x A/AA
+accessibility violations across 25 pages.</li>
+</ul>
+<h2 id="step-2-muses-engine-safe-by-design">Step 2: Muse’s engine, safe
+by design</h2>
+<p>Every message goes through the same steps in the browser:</p>
+<ol type="1">
+<li><strong>Spelling tolerance</strong>: typos are corrected internally;
+the user’s own words stay on screen unchanged.</li>
+<li><strong>Safety rules first</strong>: emergencies (stroke, heart
+attack, breathing, anaphylaxis, seizure, heavy bleeding), suicide and
+self-harm, abuse, overdose and pregnancy warning signs go straight to
+real-help instructions, with NHS and helpline sources. They never reach
+a model.</li>
+<li><strong>Retrieval</strong> from FEMORA’s reviewed menopause
+knowledge and a MedlinePlus library of more than 1,000 health
+topics.</li>
+<li><strong>A reviewed draft answer</strong>, with its sources.</li>
+<li><strong>Optional model rewrite</strong> (cloud Qwen, a local
+llama.cpp server, or on-device Qwen3). The model only rephrases the
+reviewed draft. Any sentence with a number not found in the evidence is
+held back.</li>
+</ol>
+<h2 id="step-3-the-google-cloud-foundation">Step 3: The Google Cloud
+foundation</h2>
+<ul>
+<li>One Google Cloud project,
+<strong><code>femora-516922</code></strong>, region
+<strong><code>northamerica-northeast1</code> (Montréal)</strong>. Data
+and processing stay in Canada.</li>
+<li>Everything is written as <strong>Terraform</strong> code
+(<code>femora/infra/gcp</code>). The owner applies it in Cloud Shell
+after reviewing the plan; nothing is changed by hand.</li>
+<li><strong>Keyless deployment.</strong> GitHub Actions signs in to
+Google Cloud with <strong>Workload Identity Federation</strong>, so no
+service-account keys exist anywhere.</li>
+<li>The FastAPI backend (<code>femora/backend</code>) was deployed to
+<strong>Cloud Run</strong> as <code>femora-api-staging</code>. It scales
+to zero, runs at most one instance and costs nothing while idle.</li>
+</ul>
+<h2 id="step-4-how-the-llm-was-brought-up-on-google-cloud">Step 4: How
+the LLM was brought up on Google Cloud</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Decision</th>
+<th>Choice and reason</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Model</td>
+<td><strong>Qwen3-VL 2B Instruct</strong>
+(<code>qwen3-vl:2b-instruct</code>), Apache-2.0 licence: free to use
+commercially, small enough for CPU</td>
+</tr>
+<tr class="even">
+<td>Runtime</td>
+<td><strong>Ollama 0.40.21</strong> (CPU build)</td>
+</tr>
+<tr class="odd">
+<td>Hardware</td>
+<td><strong>Cloud Run CPU</strong>: 8 vCPU and 16 GiB memory. No GPU, so
+no GPU cost or quota request</td>
+</tr>
+<tr class="even">
+<td>Image</td>
+<td>Custom slim image: Debian + Ollama CPU runtime + the model baked in
+(about 2 GB, instead of the 3.47 GB official image with GPU libraries).
+Every file is checked against pinned SHA-256 digests at build time</td>
+</tr>
+<tr class="odd">
+<td>Scaling</td>
+<td>Minimum 0 instances (no idle cost), maximum 1, 4 requests at a time,
+300-second timeout</td>
+</tr>
+<tr class="even">
+<td>Privacy</td>
+<td>The model service is <strong>private</strong>: no public access.
+Only the FEMORA API’s own service account may call it, using
+Google-signed service-to-service tokens</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How it was deployed</strong> (GitHub Actions workflow “FEMORA
+inference (GCP)”, each run approved by the owner):</p>
+<ol type="1">
+<li>Build the image on GitHub’s free runner and verify the
+checksums.</li>
+<li>Push it to <strong>Artifact Registry</strong>
+(<code>femora-llm</code> repository; only the 2 newest images are
+kept).</li>
+<li>Deploy <code>femora-llm-staging</code> and
+<code>femora-killswitch</code> to Cloud Run.</li>
+<li>Check that neither service is public: both must answer 403 without a
+token.</li>
+<li>Run a benchmark with synthetic prompts only.</li>
+</ol>
+<p><strong>Measured on Cloud Run (benchmark, 9 December
+2026):</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Measure</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>First reply after scaling up</td>
+<td>First word in 1.1 s, full reply in 4.0 s</td>
+</tr>
+<tr class="even">
+<td>Warm reply</td>
+<td>First word in <strong>0.05 s</strong>, full reply (about 90 words)
+in <strong>2.9 s</strong></td>
+</tr>
+<tr class="odd">
+<td>Speed</td>
+<td>About <strong>31 tokens per second</strong></td>
+</tr>
+<tr class="even">
+<td>2 people at once</td>
+<td>Both answered within 5.6 s</td>
+</tr>
+<tr class="odd">
+<td>4 people at once</td>
+<td>All answered within 11.6 s</td>
+</tr>
+<tr class="even">
+<td>Cancelling a reply</td>
+<td>Works (stopped after 2.0 s)</td>
+</tr>
+<tr class="odd">
+<td>Model memory</td>
+<td>3.5 GB, CPU only</td>
+</tr>
+</tbody>
+</table>
+<p>The workflow’s own gate (first word ≤ 8 s, typical reply ≤ 30 s)
+passed, so no GPU is needed at this scale.</p>
+<h2 id="step-5-sign-in-limits-and-the-kill-switch">Step 5: Sign-in,
+limits and the kill switch</h2>
+<ul>
+<li><strong>Google sign-in</strong> (Google Identity Services). The API
+checks every token’s signature, issuer, audience, expiry and that Google
+has verified the e-mail. Anonymous requests are refused (401). This was
+checked live.</li>
+<li><strong>Usage limits</strong>, kept in <strong>Firestore</strong> so
+they survive restarts:
+<ul>
+<li>10 cloud replies per person per day;</li>
+<li>200 per day for everyone together;</li>
+<li>6 per person per minute, one at a time;</li>
+<li>60 requests per minute per IP address;</li>
+<li>a <strong>monthly compute meter capped at $10</strong>.</li>
+</ul></li>
+<li><strong>Kill switch.</strong> A Cloud Billing
+<strong>budget</strong> sends alerts through <strong>Pub/Sub</strong> to
+a private <code>femora-killswitch</code> service. That service removes
+the API’s permission to call the model, so replies fall back to the
+device. A manual switch (<code>FEMORA_HOSTED_INFERENCE=off</code>) works
+in seconds.</li>
+<li><strong>No conversation is stored.</strong> Logs hold only metadata:
+timings, token counts and a hashed user ID. Never message text, tokens
+or e-mails.</li>
+</ul>
+<h2 id="step-6-connecting-the-public-website-to-the-cloud">Step 6:
+Connecting the public website to the cloud</h2>
+<ul>
+<li>Two <strong>public</strong> repository variables (not secrets) tell
+the website where the API is: <code>FEMORA_PUBLIC_BACKEND_URL</code> and
+<code>FEMORA_GOOGLE_CLIENT_ID</code>. The build checks them and refuses
+anything that looks like a secret.</li>
+<li>The site’s Content Security Policy allows only the FEMORA API and
+Google sign-in.</li>
+<li><strong>How a user turns it on:</strong>
+<ol type="1">
+<li>Settings → Muse model.</li>
+<li>Tick “Check the staging server’s status”.</li>
+<li>Sign in with Google.</li>
+<li>Tick “Send my Muse conversation to FEMORA’s private cloud
+model”.</li>
+</ol></li>
+</ul>
+<h2 id="step-7-quality-assurance-and-the-11-december-release">Step 7:
+Quality assurance and the 11 December release</h2>
+<ul>
+<li>Complete QA of all 64 features discovered in the code. Reports are
+in <code>docs/qa/</code> in the repository.</li>
+<li>Problems found and fixed:
+<ul>
+<li>10 serious safety misses (for example, a stroke message answered
+with depression information);</li>
+<li>“Delete all my data” leaving the current conversation behind;</li>
+<li>a reminder date shown one day early in Toronto;</li>
+<li>two accessibility labels.</li>
+</ul></li>
+<li>Deployed on 11 December 2026. The live site was re-checked
+afterwards: all 7 emergency and abuse checks pass.</li>
+</ul>
+<h1 id="google-cloud-services-in-use">4. Google Cloud services in
+use</h1>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Service</th>
+<th>What FEMORA uses it for</th>
+<th>Cost at FEMORA’s scale</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Cloud Run</strong></td>
+<td>3 services: <code>femora-api-staging</code> (API),
+<code>femora-llm-staging</code> (Qwen),
+<code>femora-killswitch</code></td>
+<td>Free tier first; then billed per second only while answering</td>
+</tr>
+<tr class="even">
+<td><strong>Artifact Registry</strong></td>
+<td>Container images (<code>femora</code>, <code>femora-llm</code>),
+with clean-up policies</td>
+<td>0.5 GB free, then about $0.10 per GB-month (≈ $0.37/month for the
+model image)</td>
+</tr>
+<tr class="odd">
+<td><strong>Firestore</strong></td>
+<td>Daily usage counters and the monthly compute meter (no
+conversations); deleted automatically after 3 or 62 days</td>
+<td>Free quota: 50k reads, 20k writes per day</td>
+</tr>
+<tr class="even">
+<td><strong>Pub/Sub</strong></td>
+<td>Carries budget alerts to the kill switch</td>
+<td>Free at this volume</td>
+</tr>
+<tr class="odd">
+<td><strong>Cloud Billing Budgets</strong></td>
+<td>$10/month budget (in the account’s currency) with 50/90/100%
+alerts</td>
+<td>Free</td>
+</tr>
+<tr class="even">
+<td><strong>IAM and service accounts</strong></td>
+<td>Least-privilege accounts; a custom 2-permission kill-switch
+role</td>
+<td>Free</td>
+</tr>
+<tr class="odd">
+<td><strong>Workload Identity Federation</strong></td>
+<td>Keyless GitHub → Google Cloud deployment</td>
+<td>Free</td>
+</tr>
+<tr class="even">
+<td><strong>Cloud Storage</strong></td>
+<td>Versioned Terraform state bucket, public access blocked</td>
+<td>Within the free tier</td>
+</tr>
+<tr class="odd">
+<td><strong>Cloud Logging and Monitoring</strong></td>
+<td>Metadata-only logs and built-in metrics</td>
+<td>50 GiB/month free</td>
+</tr>
+<tr class="even">
+<td><strong>Google Auth Platform</strong></td>
+<td>OAuth client for “Sign in with Google”</td>
+<td>Free</td>
+</tr>
+<tr class="odd">
+<td><strong>Cloud KMS</strong> <em>(Epic, not yet applied)</em></td>
+<td>Encrypts Epic tokens</td>
+<td>About $0.06/month</td>
+</tr>
+</tbody>
+</table>
+<h1 id="money-how-it-runs-at-0">5. Money: how it runs at $0</h1>
+<h2 id="why-it-costs-nothing-today">Why it costs nothing today</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Why it’s free</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Website hosting</td>
+<td>GitHub Pages: free for public repositories</td>
+</tr>
+<tr class="even">
+<td>Builds and deployments</td>
+<td>GitHub Actions: free for public repositories. Images are built
+there, not on paid Cloud Build</td>
+</tr>
+<tr class="odd">
+<td>The model</td>
+<td>Qwen3-VL 2B is open source (Apache-2.0). No per-token API fees,
+unlike paid AI APIs</td>
+</tr>
+<tr class="even">
+<td>Cloud Run</td>
+<td>The monthly free tier per billing account covers 180,000
+vCPU-seconds, 360,000 GiB-seconds and 2 million requests. FEMORA scales
+to zero, so idle time costs nothing</td>
+</tr>
+<tr class="odd">
+<td>Firestore, Pub/Sub, Logging, IAM, Workload Identity Federation,
+Budgets</td>
+<td>Inside their free quotas, or free services</td>
+</tr>
+<tr class="even">
+<td>On-device Muse</td>
+<td>Runs in the user’s browser: zero cloud cost</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Free credits.</strong> New Google Cloud accounts usually get
+a promotional Welcome credit (historically USD 300 for 90 days). While a
+credit is active, charges above the free tier are taken from the credit,
+not your card. This playbook cannot see your billing account. Check
+<strong>Billing → Credits</strong> and <strong>Billing →
+Reports</strong> in the Google Cloud console to see which credits apply
+and what has been used. The design does not depend on credits: it is
+built to stay near $0 on free tiers alone.</p>
+<h2 id="expected-monthly-cost-prices-checked-on-googles-pricing-pages-8-dec-2026">Expected
+monthly cost (prices checked on Google’s pricing pages, 8 Dec 2026)</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Use per month</th>
+<th>Cloud replies</th>
+<th>Estimated bill</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Light: a handful of people trying it</td>
+<td>about 300</td>
+<td><strong>≈ $0.40</strong> (mainly image storage)</td>
+</tr>
+<tr class="even">
+<td>Moderate: about 30 regular users</td>
+<td>about 3,300</td>
+<td><strong>≈ $3–5</strong></td>
+</tr>
+<tr class="odd">
+<td>Heavy: the 200-a-day limit reached every day</td>
+<td>about 6,000</td>
+<td><strong>≈ $5.20, then cloud replies pause until next
+month</strong></td>
+</tr>
+</tbody>
+</table>
+<p>With credits active, these amounts come out of the credit.</p>
+<h2 id="the-spending-guard-rails-layered">The spending guard-rails
+(layered)</h2>
+<ol type="1">
+<li><strong>Per-person and global daily limits</strong> (10 per person,
+200 in total).</li>
+<li><strong>Monthly compute meter</strong>: the app itself stops cloud
+replies at $10 of compute (before free-tier discounts).</li>
+<li><strong>Budget alerts by e-mail</strong> at 50%, 90% and 100%.</li>
+<li><strong>Automatic kill switch</strong>: budget → Pub/Sub → the
+model’s access is removed.</li>
+<li><strong>Infrastructure ceiling</strong>: at most 1 instance of each
+service.</li>
+<li><strong>Manual off switch</strong> in seconds.</li>
+</ol>
+<p>A Google Cloud budget is <strong>not</strong> a hard cap: billing
+data can lag by hours. That’s why the app’s own meter and daily limits
+exist.</p>
+<h1 id="epic-mychart-integration">6. Epic (MyChart) integration</h1>
+<h2 id="what-has-been-done">What has been done</h2>
+<ol type="1">
+<li><strong>Epic API catalogue.</strong> All <strong>719</strong> of
+Epic’s published APIs were catalogued (from fhir.epic.com, 8 Dec 2026)
+and mapped to FEMORA’s women’s-health needs. Only facts and links are
+public, respecting Epic’s terms. Files are in
+<code>femora/docs/epic/</code>. Pull request #9.</li>
+<li><strong>Sandbox connector</strong> (pull request #8, merged into
+this branch):
+<ul>
+<li>The patient signs in at Epic and approves access with <strong>SMART
+on FHIR, OAuth 2.0 with PKCE</strong>, as a public client with no
+secret.</li>
+<li>It reads <strong>FHIR R4</strong> data: patient, conditions,
+medications, lab results, vital signs, allergies, immunisations and more
+(14 APIs selected).</li>
+<li>Records are turned into a readable health profile with a timeline
+and the source of every item. The profile is kept only in page memory,
+never stored.</li>
+<li>“Disconnect” deletes everything FEMORA holds for that person.</li>
+</ul></li>
+<li><strong>Security hardening:</strong>
+<ul>
+<li>Epic returns the sign-in code in a web address, so a static page on
+the website receives it. It strips the code from the address bar and
+history and passes it to the API in a request body. The code therefore
+never appears in server addresses or logs.</li>
+<li>Epic tokens are <strong>encrypted with Cloud KMS</strong> and stored
+in <strong>Firestore</strong>.</li>
+<li>Each connection is tied to the person’s Google account, so one
+person can never reach another’s records (tested).</li>
+<li>A persistent <strong>Epic kill switch</strong> is <strong>off by
+default</strong>.</li>
+</ul></li>
+<li><strong>Verified</strong> end to end against a mock Epic, the
+Firestore emulator, two API instances and a real browser (36/36
+checks).</li>
+<li><strong>Today in the app:</strong> My Health Records shows a clearly
+labelled <strong>synthetic sample</strong>. Real MyChart (production) is
+disabled by design.</li>
+</ol>
+<h2 id="whats-left-to-switch-epic-on-sandbox">What’s left to switch Epic
+on (sandbox)</h2>
+<ol type="1">
+<li>Register FEMORA at <strong>fhir.epic.com → Build Apps</strong>:
+<ul>
+<li>Audience: Patients.</li>
+<li>Public client (not confidential).</li>
+<li>Redirect URI:
+<code>https://florina787.github.io/Bea/epic-callback.html</code>.</li>
+<li>Select the 14 R4 APIs.</li>
+<li>Mark “Ready for Sandbox”.</li>
+</ul>
+This gives you a non-production client ID, which is a public
+identifier.</li>
+<li>Set <code>epic_storage_enabled = true</code>,
+<code>epic_mode = &quot;sandbox&quot;</code> and the client ID in
+<code>terraform.tfvars</code>, review the plan, then apply. This adds
+about 10 resources: Firestore TTL fields, a KMS key ring and key, and 2
+IAM grants.</li>
+<li>Redeploy the API. Today staging answers 404 for
+<code>/v1/epic/*</code>, because these steps haven’t been done.</li>
+<li>Test with Epic’s published synthetic test patients only.</li>
+</ol>
+<p><strong>Cost:</strong> about <strong>$0.07/month</strong>, rising to
+about $0.25 after a year of key rotation (Firestore within its free
+tier). Note: Cloud KMS keys can’t be deleted once created; they only
+stop costing money when their versions are destroyed.</p>
+<p><strong>Real patients (production MyChart)</strong> would need
+separate work: Epic’s production review, health systems agreeing to
+connect, a published privacy policy, terms of use, and legal review
+under PIPEDA and Québec’s Law 25.</p>
+<h1 id="challenges-we-faced-and-how-we-solved-them">7. Challenges we
+faced, and how we solved them</h1>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Challenge</th>
+<th>What we did</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><strong>Running an LLM for $0 without a GPU.</strong> GPUs cost
+money and need quota approval</td>
+<td>Chose a small open model (Qwen3-VL 2B) on Cloud Run CPU with
+scale-to-zero. Measured about 31 tokens/s and 2.9 s replies, inside the
+speed gate</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><strong>The official Ollama image was 3.47 GB</strong> because of
+GPU libraries, making cold starts slow and storage dearer</td>
+<td>Built a slim CPU-only image (about 2 GB) with the model baked in and
+every file checksum-verified</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>Budgets aren’t hard caps.</strong> Google’s billing data
+lags by hours</td>
+<td>Added an in-app compute meter, daily limits, an automatic Pub/Sub
+kill switch, a one-instance ceiling and a manual off switch</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><strong>The budget failed to apply in USD.</strong> The billing
+account uses another currency (CAD)</td>
+<td>Set the budget in the account’s own currency (stricter: CAD 10 ≈ USD
+7)</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>Cloud Run deploy errors</strong>: a revision-name clash, and
+Ollama rejecting Cloud Run’s Host header</td>
+<td>Fixed the Terraform revision naming; configured Ollama to accept
+Cloud Run’s host</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>Service-to-service tokens rejected.</strong> Token audiences
+differed between the API, Pub/Sub and the kill switch</td>
+<td>Aligned each service’s expected audience with what Google actually
+signs; added tests with real RSA keys</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td><strong>Public access without abuse.</strong> Anyone can make a
+Google account</td>
+<td>Verified-e-mail sign-in, per-person and global daily limits, per-IP
+rate limits, the monthly meter</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td><strong>Privacy.</strong> Health conversations are sensitive</td>
+<td>No server storage of messages; metadata-only logs; hashed user IDs;
+Canadian region; explicit two-step opt-in</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td><strong>Epic sends the sign-in code in a web address</strong>, which
+would end up in server logs</td>
+<td>Redesigned the callback through a static web page that hides the
+code and sends it in a request body</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td><strong>Epic has no token revocation and no form-post
+sign-in</strong>, and KMS keys can’t be deleted</td>
+<td>Documented in the code; disconnect deletes FEMORA’s copy; costs and
+limits stated before switching on</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td><strong>Safety misses found in QA.</strong> Some emergencies were
+treated as general health questions, and typos broke detection</td>
+<td>Rebuilt emergency detection (typo-tolerant, third-person,
+negation-aware); 62 regression tests; re-checked live after the
+deploy</td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td><strong>Spelling correction changed real words</strong> (for example
+“painting” → “fainting”)</td>
+<td>Protected a list of about 4,000 common real words; corrected only
+true typos</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td><strong>The live site lagged behind the tested code.</strong> Pages
+deploys are manual by design</td>
+<td>Deployed on 11 Dec after QA; re-checked the live site</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td><strong>Signed-in flows can’t be tested automatically</strong>
+without test Google accounts</td>
+<td>The owner tests by hand; synthetic test accounts are
+recommended</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td><strong>Scope versus reality.</strong> Community features (circles,
+lounge, Sister Match) and app accounts aren’t built yet</td>
+<td>Labelled honestly as “coming soon”; listed in the QA reports</td>
+</tr>
+</tbody>
+</table>
+<h1 id="next-steps-iphone-apple-watch-and-wearables">8. Next steps:
+iPhone, Apple Watch and wearables</h1>
+<h2 id="phase-a-foundations-needed-for-any-app-24-weeks">Phase A:
+foundations needed for any app (2–4 weeks)</h2>
+<ol type="1">
+<li><strong>User accounts and sync.</strong> Use <strong>Firebase
+Authentication or Identity Platform</strong> with Google and
+<strong>Sign in with Apple</strong>. Apple requires an equivalent
+private sign-in option when an iOS app offers Google sign-in. Store each
+user’s records in <strong>Firestore</strong>, with security rules so
+each person can read only their own data.</li>
+<li><strong>Encryption and consent.</strong> Encrypt health data at
+rest. Keep a server-side consent record. Publish the privacy policy and
+terms of use, set an age rule (18+), and complete a privacy impact
+assessment (PIPEDA and Québec Law 25).</li>
+<li><strong>Push notifications</strong> with <strong>Firebase Cloud
+Messaging and Apple Push Notification service</strong>. This also fixes
+Guardian check-ins and reminders that today only work while the app is
+open.</li>
+<li><strong>Clinical review</strong> of Muse’s safety and menopause
+wording by a qualified clinician.</li>
+</ol>
+<h2 id="phase-b-iphone-app-48-weeks">Phase B: iPhone app (4–8
+weeks)</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>How</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>B1. Wrap the web app</strong> (recommended first)</td>
+<td><strong>Capacitor</strong>: the existing React app inside a native
+iOS shell, plus native plugins</td>
+<td>Reuses about 90% of the code; fastest</td>
+<td>Less native feel; HealthKit and notifications need plugins</td>
+</tr>
+<tr class="even">
+<td><strong>B2. Native SwiftUI</strong></td>
+<td>Rewrite the screens in Swift</td>
+<td>Best performance and feel; full Apple features</td>
+<td>Longest; two code bases</td>
+</tr>
+</tbody>
+</table>
+<p>Either way:</p>
+<ul>
+<li><strong>Apple HealthKit</strong> (with the user’s permission): cycle
+tracking, sleep, heart rate, heart-rate variability, wrist temperature
+(Apple Watch Series 8 and later), steps, weight and blood pressure.
+These feed the Journey and Body dashboards.</li>
+<li><strong>Muse on the device:</strong> keep the deterministic engine.
+Optionally run a small model on the iPhone (Qwen3 0.6B–1.7B through
+<strong>MLX or Core ML</strong>, or Apple’s on-device foundation model
+framework where available) so answers work privately and offline. The
+cloud Qwen remains a fallback.</li>
+<li><strong>App Store:</strong>
+<ul>
+<li>Apple Developer Program, <strong>USD 99 per year</strong>;</li>
+<li>privacy “nutrition labels” and HealthKit usage descriptions;</li>
+<li>no diagnosis claims, so it stays a wellness app and not a regulated
+medical device;</li>
+<li>TestFlight for beta testers.</li>
+</ul></li>
+</ul>
+<h2 id="phase-c-apple-watch-36-weeks-after-the-iphone-app">Phase C:
+Apple Watch (3–6 weeks after the iPhone app)</h2>
+<ul>
+<li>A <strong>watchOS companion app</strong>:
+<ul>
+<li>one-tap logging (“hot flush now”, mood, sleep quality);</li>
+<li>medication reminders with a haptic tap;</li>
+<li>a complication showing today’s plan;</li>
+<li>a Guardian “I’m OK” check-in;</li>
+<li>an SOS shortcut that opens the iPhone’s emergency flow.</li>
+</ul></li>
+<li>Reads watch sensors through HealthKit: heart rate, HRV, wrist
+temperature trends and sleep stages.</li>
+<li><strong>Hot-flush detection research.</strong> A heart-rate and
+skin-temperature spike could suggest a hot flush and ask “Was that a hot
+flush?” It is user-confirmed, never diagnostic.</li>
+</ul>
+<h2 id="phase-d-android-wear-os-and-other-wearables">Phase D: Android,
+Wear OS and other wearables</h2>
+<ul>
+<li><strong>Android app</strong> (the same Capacitor app) with
+<strong>Health Connect</strong>. Google Play developer fee: USD 25, one
+time.</li>
+<li><strong>Wearable vendors</strong>: Oura, Fitbit, Garmin, Whoop,
+Withings. Each has an OAuth API.
+<ul>
+<li>Data comes in through a small Cloud Run “ingest” service into
+Firestore, with the user’s consent.</li>
+<li>FEMORA’s <code>/architecture/wearables</code> page already maps this
+design.</li>
+</ul></li>
+<li><strong>Cost:</strong> still mostly free tiers at small scale.
+Wearable data storage is the first thing to budget once users grow.</li>
+</ul>
+<h2 id="phase-e-production-on-google-cloud">Phase E: production on
+Google Cloud</h2>
+<ol type="1">
+<li>Create a separate <strong>production</strong> environment (today
+only staging exists) with its own project or settings, budgets and
+monitoring alerts.</li>
+<li>Raise or relax limits as users grow. If replies slow down, consider
+GPU Cloud Run in a region that offers GPUs (needs a cost review).</li>
+<li>Switch on Epic in the sandbox, then pursue production MyChart
+agreements.</li>
+<li>Load-test safely, and run an independent security review and
+penetration test.</li>
+</ol>
+<h1 id="where-everything-lives">9. Where everything lives</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Website and app</td>
+<td>https://florina787.github.io/Bea/</td>
+</tr>
+<tr class="even">
+<td>Staging API</td>
+<td>https://femora-api-staging-191446371903.northamerica-northeast1.run.app
+(<code>/readyz</code>, <code>/v1/health</code>,
+<code>/v1/muse/status</code>)</td>
+</tr>
+<tr class="odd">
+<td>Code</td>
+<td>GitHub <code>florina787/Bea</code>, branch
+<code>feature/femora-remote-inference</code>, pull request #10</td>
+</tr>
+<tr class="even">
+<td>Terraform (Google Cloud)</td>
+<td><code>femora/infra/gcp/</code></td>
+</tr>
+<tr class="odd">
+<td>Backend (FastAPI)</td>
+<td><code>femora/backend/</code></td>
+</tr>
+<tr class="even">
+<td>Web app</td>
+<td><code>femora/web/</code></td>
+</tr>
+<tr class="odd">
+<td>Cloud LLM plan and costs</td>
+<td><code>femora/docs/PHASE_C_REMOTE_INFERENCE.md</code>,
+<code>femora/docs/phase-c/OPERATOR_RUNBOOK.md</code></td>
+</tr>
+<tr class="even">
+<td>Epic</td>
+<td><code>femora/docs/epic/</code></td>
+</tr>
+<tr class="odd">
+<td>QA reports</td>
+<td><code>docs/qa/</code> (start with
+<code>RELEASE_READINESS.md</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="emergency-off-switches">Emergency off switches</h2>
+<p>Stop cloud replies now:</p>
+<pre><code>gcloud run services update femora-api-staging --region=northamerica-northeast1 --update-env-vars=FEMORA_HOSTED_INFERENCE=off</code></pre>
+<p>Disconnect the website from the cloud: delete the two repository
+variables, then re-run “FEMORA deploy to GitHub Pages”.</p>
+<p><em>Prepared 11 December 2026. Figures marked “measured” come from
+the Cloud Run benchmark (9 Dec 2026) or browser tests. Prices are
+Google’s list prices as checked on 8 Dec 2026. Check your own billing
+console for actual charges and credits.</em></p>
+</body>
+</html>

@@ -17,9 +17,26 @@ const CAN_DO = /^(what can you do|what do you do|how can you help( me)?|what can
 const BYE = /^(bye|goodbye|bye bye|good ?night|night night|see (you|ya)|talk (to you )?(later|soon)|gotta go|i have to go|i'?ve got to go|ttyl|later|that'?s all( for now)?|i'?m done for (now|today))\b/;
 const ACK = /^(ok|okay|k|kk|cool|nice|great|alright|all right|got it|i see|sure|fine|sounds good|right|hmm+|mm+|ah|oh|oh ok(ay)?|noted|understood|makes sense|fair enough)[.!]*$/;
 const LAUGH = /^(lol|haha+|ha ha|lmao|hehe+|😂|🤣|that'?s funny)[.!]*$/;
+// "I laugh a lot", "I love to laugh", "I'm laughing": joy, not a symptom. Leaking while laughing is a symptom and is left alone.
+const JOY = /^(i|i'm|im|i am)( really| just| always| still)? (laugh|laughing|love (to )?laugh(ing)?|like (to )?laugh(ing)?|laugh (a lot|so much|all the time|often|easily)|laughing (a lot|so much|all the time))( a lot| so much| all the time| often| easily)?( with (my )?(friends?|family|husband|partner|wife|kids|children|sister|sisters|daughter|son|mum|mom))?( today| these days| lately)?$/;
 const NICE = /\b(tell me something (nice|good|positive|happy|kind|uplifting)|cheer me up|make me smile|say something (nice|kind)|i need some good news)\b/;
 const ROUTINE = /\b(schedule|routine|timetable|plan|reminders?|chart|when to take)\b.*\b(vitamins?|supplements?|tablets|pills|meds|medicines?|medication)\b|\b(vitamins?|supplements?|tablets|pills|meds|medicines?|medication)\b.*\b(schedule|routine|timetable|reminders?)\b/;
 const WRONG = /^(something'?s|something is) (wrong|off|not right)( with me)?[.!]*$|^i (don'?t|do not) feel right[.!]*$|^i feel off[.!]*$/;
+
+// Buttons and chips that name an action in the app ("Log a meal") open that page instead of being read as a question.
+const NAV: [RegExp, string, string, string][] = [
+  [/^(log|add|record|track) (a |my )?(meal|food|breakfast|lunch|dinner|snack)s?$|^open my food (log|diary)$/, "/app/food", "Open Food & nutrition", "You can log a meal in Food & nutrition: search for what you ate, scan it with the camera, or add it by hand."],
+  [/^(log|record|track) (a |my )?(hot (flash|flush)|night sweat|symptom|period|mood|cycle)e?s?$/, "/app/journey", "Open Menopause journey", "You can log that in Menopause journey: periods, and symptoms such as hot flashes, night sweats and mood changes, with how much they affect you. Entries stay on this device."],
+  [/^open my (journal|diary)$/, "/app/journey", "Open Menopause journey", "FEMORA doesn't have a separate journal yet. In Menopause journey you can add a note to each symptom you log, and those notes stay on this device."],
+  [/^add (this|that|it) to my joy map$|^open (my )?joy map$/, "/app/joy", "Open My Joy Map", "You can add it in My Joy Map: write what made you happy, and it's saved on this device."],
+];
+
+/** "Log a meal", "Log a hot flash": open the page. Checked right after safety, before any topic matching. */
+export function navReply(raw: string): ChatReply | null {
+  const t = norm(raw).replace(/[?.!]+$/, "");
+  for (const [re, path, label, text] of NAV) if (re.test(t)) return { kind: "companion", suggestions: [], text, actions: [{ kind: "open", label, payload: path }] };
+  return null;
+}
 
 export function smallTalk(raw: string, s: ConversationState, name?: string): ChatReply | null {
   const t = norm(raw).replace(/[?.!]+$/, "");
@@ -36,6 +53,9 @@ export function smallTalk(raw: string, s: ConversationState, name?: string): Cha
     text: "Here's what I can help with:\n- Explain symptoms and changes, such as irregular periods, hot flushes, sleep or mood, with reliable sources.\n- Answer questions about more than 1,000 general health topics.\n- Help you prepare for an appointment and what to ask.\n- Look at what you've logged in FEMORA, such as food and your journey.\n- Listen, when you just need to talk.\nI can't diagnose or prescribe. Where would you like to start?" };
   if (BYE.test(t)) return { kind: "companion", suggestions: [],
     text: pick([`Take care${who}. I'm here whenever you want to talk again.`, `Bye for now${who}. Look after yourself, and come back any time.`], t, s) };
+  if (JOY.test(t) && !/\b(leak|wet|pee|urine|bladder|hurt|pain|ache)/.test(t)) return { kind: "companion", suggestions: ["Make me laugh", "Tell me a short story", "Something else is on my mind"],
+    text: pick([`That's lovely to hear${who}. Laughter eases stress and helps us feel connected to the people around us.\nWhat's been making you laugh lately?`,
+      `I love that${who}. A good laugh is good for mood and for easing tension.\nWho or what gets you laughing the most?`], t, s) };
   if (LAUGH.test(t)) return { kind: "companion", suggestions: START, text: "I'm glad something made you smile.\nIs there anything on your mind today?" };
   if (ACK.test(t) && !s.pending) return { kind: "companion", suggestions: ["Tell me more", "Something else is on my mind", "That's all for now"],
     text: pick(["Okay. Is there anything else you'd like to talk about, or anything I can explain differently?", "Alright. I'm here if anything else comes up.\nIs there something else on your mind?"], t, s) };

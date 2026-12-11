@@ -53,6 +53,9 @@ export function features(text: string): string[] {
 // Words that help rank topics but can't identify one on their own ("same as before").
 const WEAK = new Set(["before", "after", "during", "while", "around", "small", "big", "little", "new", "old", "long", "short"]);
 const ALPHA = 0.05;
+// Everyday words that appear in symptom phrases ("leak when I laugh", "crying since the baby") but must never pick a
+// topic on their own: "I laugh a lot" is not about bladder leaks. They still count alongside a real symptom word.
+const EVERYDAY = new Set(["laugh", "cry", "sneeze", "cough", "baby", "birth", "giv", "since", "hold", "bond", "time", "all", "blue", "sky"].map(stem));
 function train(topics: HealthTopic[]) {
   const idx = new Map(topics.map((t, i) => [t.t, i]));
   const counts = new Map<string, Map<number, number>>();
@@ -60,20 +63,20 @@ function train(topics: HealthTopic[]) {
   let examples = 0;
   const strong = new Map<string, Set<number>>();
   const titleLex = new Map<string, Set<number>>();
-  const add = (c: number, text: string, w: number) => {
+  const add = (c: number, text: string, w: number, lexicon = false) => {
     examples++;
     for (const f of features(text)) {
       let m = counts.get(f); if (!m) counts.set(f, (m = new Map())); m.set(c, (m.get(c) ?? 0) + w); totals[c] += w;
-      if (w >= 4 && !WEAK.has(f)) { let tl = titleLex.get(f); if (!tl) titleLex.set(f, (tl = new Set())); tl.add(c); }
-      if (w >= 3 && !WEAK.has(f)) { let st = strong.get(f); if (!st) strong.set(f, (st = new Set())); st.add(c); }
+      if (w >= 4 && !WEAK.has(f) && !(lexicon && EVERYDAY.has(f))) { let tl = titleLex.get(f); if (!tl) titleLex.set(f, (tl = new Set())); tl.add(c); }
+      if (w >= 3 && !WEAK.has(f) && !(lexicon && EVERYDAY.has(f))) { let st = strong.get(f); if (!st) strong.set(f, (st = new Set())); st.add(c); }
     }
   };
   topics.forEach((t, c) => {
     add(c, t.t, 4);
-    for (const a of t.a) add(c, a, 3);
+    for (const a of t.a) add(c, a, 3, a.includes(" "));   // "Baby Blues": "blue" alone must not pick it
     add(c, t.k.slice(0, 20).join(" "), 0.5);
   });
-  for (const [title, phrases] of SYMPTOM_LEXICON) { const c = idx.get(title); if (c !== undefined) for (const p of phrases) add(c, p, 4); }
+  for (const [title, phrases] of SYMPTOM_LEXICON) { const c = idx.get(title); if (c !== undefined) for (const p of phrases) add(c, p, 4, true); }
   const V = counts.size;
   const denom = Float64Array.from(totals, (n) => Math.log(n + ALPHA * V));
   const logA = Math.log(ALPHA);

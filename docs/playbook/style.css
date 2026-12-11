@@ -1,0 +1,8 @@
+body{font-family:Georgia,'Times New Roman',serif;color:#1c1a17;max-width:900px;margin:0 auto;padding:24px;line-height:1.5;font-size:11pt}
+h1{font-size:20pt;border-bottom:2px solid #7c5f2b;padding-bottom:4px;margin-top:28px;page-break-after:avoid}
+h2{font-size:14pt;color:#3f5139;margin-top:20px;page-break-after:avoid}
+header h1.title{font-size:28pt;border:none;margin-bottom:0} .subtitle{font-size:13pt;color:#5a544b;margin-top:4px} .date{color:#7c5f2b}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:9.2pt;page-break-inside:auto} tr{page-break-inside:avoid}
+th,td{border:1px solid #d9d2c4;padding:5px 7px;vertical-align:top;text-align:left} th{background:#f4f1ea}
+pre{background:#f7f5f0;border:1px solid #e3ddd0;padding:10px;font-size:7.4pt;line-height:1.25;overflow-x:auto;white-space:pre;page-break-inside:avoid}
+code{font-family:Menlo,Consolas,monospace;font-size:8.8pt} p code,td code,li code{background:#f4f1ea;padding:0 3px;border-radius:3px}

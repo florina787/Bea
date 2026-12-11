@@ -12,7 +12,8 @@ import { LocalMetadataRepository } from "../storage/metadataRepository";
 export const titleFrom = (t: string) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > 44 ? s.slice(0, 42).trimEnd() + "…" : s || "New conversation"; };
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export interface Streaming { convId: string; messageId: string; shown: string; full: string }
+/** refining: the instant local answer is on screen while the private cloud model improves it. */
+export interface Streaming { convId: string; messageId: string; shown: string; full: string; refining?: boolean }
 
 export function useMuse(opts: { profileId: string; name: string; place?: string; appData: () => EngineInput["appData"]; provider?: MuseProvider }) {
   const [privacy, setPrivacyState] = useState<MusePrivacy>(() => loadPrivacy());
@@ -28,6 +29,7 @@ export function useMuse(opts: { profileId: string; name: string; place?: string;
   const fastForward = useRef(false);
   const busyRef = useRef(false);   // state updates lag; the ref is the source of truth for "a reply is in progress"
   const queued = useRef<{ text: string; brief?: boolean } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const metrics = useMemo(() => new LocalMetadataRepository(() => loadPrivacy().localDiagnostics), []);
 
   useEffect(() => { saveConversations(opts.profileId, privacy.keepHistory, list); }, [list, opts.profileId, privacy.keepHistory]);
@@ -83,12 +85,19 @@ export function useMuse(opts: { profileId: string; name: string; place?: string;
     const prevState = state;
     if (!regenerateOf) update(conv.id, (c) => ({ ...c, messages: [...c.messages, userMsg], updatedAt: Date.now(), title: c.messages.length === 0 ? titleFrom(t) : c.title }));
     else update(conv.id, (c) => ({ ...c, messages: c.messages.filter((m) => m.id !== regenerateOf) }));
+    const ac = new AbortController(); abortRef.current = ac; stopRef.current = false;
+    let draftShown: string | null = null;
+    const draftId = uid();
+    // A hosted model only improves the local answer: show that answer at once, then the improved one when it arrives.
+    const onDraft = (d: string) => { draftShown = d; setStreaming({ convId: conv.id, messageId: draftId, shown: d, full: d, refining: true }); };
     try {
-      const out = await respond({ text: t, messageId: userId, history: history.map(({ id, role, text, at }) => ({ id, role, text, at })), state, name: opts.name, place: opts.place, appData: opts.appData(), provider: opts.provider, brief });
+      const out = await respond({ onDraft, signal: ac.signal, text: t, messageId: userId, history: history.map(({ id, role, text, at }) => ({ id, role, text, at })), state, name: opts.name, place: opts.place, appData: opts.appData(), provider: opts.provider, brief });
       const tr = out.turn;
-      const msg: StoredMessage = { id: uid(), role: "assistant", text: tr.text, at: Date.now(), meta: { type: tr.type, intent: tr.intent, topic: tr.topic, sources: tr.sources, suggestions: tr.suggestions,
+      const msg: StoredMessage = { id: draftId, role: "assistant", text: tr.text, at: Date.now(), meta: { type: tr.type, intent: tr.intent, topic: tr.topic, sources: tr.sources, suggestions: tr.suggestions,
         followUp: tr.followUp && { slot: tr.followUp.slot, question: tr.followUp.question }, safety: tr.safety.level, confidence: tr.confidence, timings: tr.timings, provider: tr.provider, actions: tr.actions } };
-      const finalText = await reveal(conv.id, msg);
+      // Stopped while the cloud model was working, or it changed nothing: keep the answer already on screen.
+      const keepDraft = draftShown !== null && (stopRef.current || msg.text === draftShown);
+      const finalText = keepDraft ? msg.text : await reveal(conv.id, msg);
       const stopped = finalText !== msg.text;
       const saved = { ...msg, text: finalText, meta: { ...msg.meta!, stopped } };
       update(conv.id, (c) => ({ ...c, messages: [...c.messages, saved], state: out.state, updatedAt: Date.now(), prevState }));
@@ -101,7 +110,7 @@ export function useMuse(opts: { profileId: string; name: string; place?: string;
       setError({ convId: conv.id, text: t });
       void metrics.record({ ...turnEventError(conv.id), error: e instanceof Error ? e.message : "engine-error" } as never);
     } finally {
-      busyRef.current = false; setBusy(false);
+      abortRef.current = null; busyRef.current = false; setBusy(false);
       const next = queued.current; queued.current = null;
       if (next) setTimeout(() => sendRef.current?.(next.text, undefined, next.brief), 0);
     }
@@ -109,7 +118,7 @@ export function useMuse(opts: { profileId: string; name: string; place?: string;
 
   const sendRef = useRef(send);
   useEffect(() => { sendRef.current = send; }, [send]);
-  const stop = () => { stopRef.current = true; };
+  const stop = () => { stopRef.current = true; abortRef.current?.abort(); };
   const retry = () => { if (error) { const c = list.find((x) => x.id === error.convId); if (c) { update(c.id, (x) => ({ ...x, messages: x.messages.filter((m, i) => !(i === x.messages.length - 1 && m.role === "user" && m.text === error.text)) })); void send(error.text); } } };
   const regenerate = (assistantId: string) => { if (!active) return; const i = active.messages.findIndex((m) => m.id === assistantId); const u = active.messages[i - 1]; if (u?.role === "user") void send(u.text, assistantId); };
   const feedback = (messageId: string, rating: "helpful" | "not-helpful") => {
