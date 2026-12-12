@@ -409,6 +409,15 @@ def test_warm_requires_sign_in_generates_nothing_and_is_throttled():
     assert calls == ["/api/version"]          # one cheap request, no chat, no tokens
 
 
+def test_warm_works_on_a_machine_that_just_booted(monkeypatch):
+    # time.monotonic() counts from boot, so a fresh instance can read below 60: the first wake-up must still go through.
+    import app.routers.muse as muse_router
+    monkeypatch.setattr(muse_router.time, "monotonic", lambda: 5.0)
+    calls: list = []
+    c = app_with(ollama(["Hi."], calls=calls))
+    assert c.post("/v1/muse/warm", headers=AUTH).json()["warming"] is True and calls == ["/api/version"]
+
+
 def test_warm_is_off_when_the_kill_switch_is_off():
     calls: list = []
     c = app_with(ollama(["Hi."], calls=calls), hosted_inference_enabled=False)

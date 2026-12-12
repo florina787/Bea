@@ -62,7 +62,7 @@ def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | Non
     def status() -> InferenceStatus:
         return status_for(settings)
 
-    warm_state = {"at": 0.0}
+    warm_state: dict[str, float | None] = {"at": None}   # None: never woken by this instance
 
     @router.post("/warm", status_code=202)
     async def warm(request: Request):
@@ -74,7 +74,8 @@ def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | Non
             return _fallback(503, DISABLED["code"], DISABLED["message"], rid)
         require_user(request)
         now = time.monotonic()
-        if now - warm_state["at"] < 60:
+        last = warm_state["at"]
+        if last is not None and now - last < 60:
             return JSONResponse(status_code=202, content={"warming": False, "recent": True})
         warm_state["at"] = now
 
@@ -82,7 +83,7 @@ def build(settings: Settings, require_user, quotas: Quotas, llm: LlmClient | Non
             try:
                 await llm.version()     # any request starts the instance; its entrypoint loads the model
             except Exception:           # noqa: BLE001 - a failed wake-up only means the first reply is slower
-                warm_state["at"] = 0.0
+                warm_state["at"] = None
         t = asyncio.get_running_loop().create_task(ping())
         pending.add(t)
         t.add_done_callback(pending.discard)
