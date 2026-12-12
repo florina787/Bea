@@ -110,7 +110,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--medquad", type=Path)
     ap.add_argument("--oasst", type=Path)
-    ap.add_argument("--engine", type=Path, default=OUT / "engine_examples.jsonl")
+    ap.add_argument("--engine", type=Path, default=Path(__file__).parent / "seed" / "engine_examples.jsonl")
     a = ap.parse_args()
     rows = medlineplus() + companion() + safety()
     if a.engine and a.engine.exists():
