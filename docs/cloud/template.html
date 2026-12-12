@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>FEMORA on Google Cloud: Architecture, Deployment and Roadmap</title>
+<style>
+@page { size: A4; margin: 14mm 13mm 16mm; }
+body { font-family: Georgia, 'Times New Roman', serif; color: #1c1a17; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+h1 { font-size: 24pt; margin: 0 0 4px; } .sub { color: #5a544b; font-size: 12pt; margin: 0 0 14px; }
+h2 { font-size: 15pt; color: #3f5139; border-bottom: 2px solid #7c5f2b; padding-bottom: 3px; margin: 18px 0 8px; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12px 0 4px; page-break-after: avoid; }
+.fig { border: 1px solid #e3ddd0; border-radius: 8px; padding: 8px; margin: 8px 0 4px; page-break-inside: avoid; background: #fffdf9; }
+.cap { font-size: 9pt; color: #5a544b; font-style: italic; margin: 2px 0 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 9pt; margin: 6px 0 10px; } tr { page-break-inside: avoid; }
+th, td { border: 1px solid #d9d2c4; padding: 4px 6px; text-align: left; vertical-align: top; } th { background: #f4f1ea; }
+.kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.kpi div { border: 1px solid #d9d2c4; border-radius: 8px; padding: 8px; background: #f7f5f0; } .kpi b { display: block; font-size: 15pt; color: #3f5139; }
+.kpi span { font-size: 8.5pt; color: #5a544b; }
+.note { background: #fff7e6; border-left: 4px solid #7c5f2b; padding: 6px 10px; font-size: 9.5pt; margin: 8px 0; }
+.pb { page-break-before: always; } code { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f4f1ea; padding: 0 3px; }
+ol li, ul li { margin-bottom: 2px; }
+</style></head><body>
+
+<h1>FEMORA on Google Cloud</h1>
+<p class="sub">How Muse's private AI model is integrated, deployed and protected on Google Cloud, and what comes next · December 2026</p>
+
+<div class="kpi">
+<div><b>Montréal</b><span>Region northamerica-northeast1: data processed in Canada</span></div>
+<div><b>Qwen3-VL 2B</b><span>Open model (Apache-2.0), run privately with Ollama on Cloud Run</span></div>
+<div><b>≈ $0</b><span>Scale-to-zero + free tiers at demo scale; $10 CAD budget with automatic kill switch</span></div>
+<div><b>0 keys</b><span>GitHub deploys through Workload Identity Federation: no stored credentials</span></div>
+</div>
+
+<h2>1. What we built, in one paragraph</h2>
+<p>FEMORA runs in the browser and keeps her data on her device. Muse, its companion, answers first from a local engine: safety rules, then a reviewed library of women's-health answers and 1,000+ MedlinePlus topics. When she chooses to, and after signing in with Google, Muse can also use a <b>private Qwen language model that we host ourselves on Google Cloud</b>. The model makes reviewed answers warmer and clearer, and it answers questions the library doesn't cover, labelled as not reviewed. The model is never public. Only FEMORA's API can call it, and the API enforces sign-in, daily limits and safety checks. A budget alarm switches cloud replies off automatically if spending reaches $10 CAD in a month.</p>
+
+<h2>2. Architecture</h2>
+<div class="fig">{{ARCH}}</div>
+<p class="cap">Figure 1. System architecture. Green: our Google Cloud project. Red: the private model service, reachable only by the API's own identity. Blue: hosting and CI outside the project.</p>
+
+<h3>Cloud services used and why</h3>
+<table>
+<tr><th>Service</th><th>What it does for FEMORA</th><th>Cost at demo scale</th></tr>
+<tr><td>Cloud Run: <code>femora-api-staging</code></td><td>FastAPI backend. Verifies the Google sign-in, applies limits (10 replies per person and 200 overall per day), streams replies, holds back any sentence with an unsupported number, dose or link. Scales to zero.</td><td>Free tier</td></tr>
+<tr><td>Cloud Run: <code>femora-llm-staging</code></td><td>Ollama with the pinned Qwen3-VL 2B model baked into the image. 8 vCPU, 16 GiB, 0 to 1 instance, 4 requests at a time. Private: requires an IAM identity token.</td><td>Pay per second while answering; $0 when idle</td></tr>
+<tr><td>Firestore</td><td>Quota counters (daily, auto-deleted after 3 days) and the monthly usage meter (62 days). Never message text.</td><td>Free tier</td></tr>
+<tr><td>Artifact Registry</td><td>Container images for the API and the model service.</td><td>≈ cents/month</td></tr>
+<tr><td>Workload Identity Federation</td><td>Lets GitHub Actions deploy without any stored key.</td><td>Free</td></tr>
+<tr><td>Cloud KMS</td><td>Seals Epic (SMART on FHIR) sandbox tokens before storage.</td><td>≈ $0.07/month</td></tr>
+<tr><td>Cloud Billing budget + Pub/Sub + <code>femora-killswitch</code></td><td>Budget notifications trigger a small service that removes the API's permission to call the model.</td><td>Free tier</td></tr>
+<tr><td>Cloud Logging</td><td>Metadata only: request id, status, timings, token counts, a salted user hash.</td><td>Free tier</td></tr>
+<tr><td>Cloud Storage</td><td>Terraform state (versioned, private).</td><td>≈ cents/month</td></tr>
+</table>
+
+<h3>Security choices</h3>
+<ul>
+<li><b>No public model endpoint.</b> Only the API's service account holds <code>run.invoker</code> on the model service.</li>
+<li><b>No unauthenticated inference.</b> Every reply needs a verified Google ID token, and CORS is limited to FEMORA's site.</li>
+<li><b>No conversation storage.</b> Message text is never written to logs or databases. Conversations stay in her browser.</li>
+<li><b>Least privilege.</b> Five service accounts, each with only the permissions it needs. All infrastructure is code (Terraform).</li>
+</ul>
+
+<div class="pb"></div>
+<h2>3. How a message flows</h2>
+<div class="fig">{{FLOW}}</div>
+<p class="cap">Figure 2. Life of a Muse message. Safety always runs first, on her device. The cloud model is used only with her consent and sign-in. Every path has a local fallback.</p>
+
+<h2>4. How we deployed it</h2>
+<div class="fig">{{DEPLOY}}</div>
+<p class="cap">Figure 3. Deployment pipeline. Deploys are manual and approved. A new revision only receives traffic after its smoke tests pass.</p>
+<h3>Step by step</h3>
+<ol>
+<li><b>Project and region:</b> the existing project, region Montréal (Canadian data residency, lower-carbon grid). No new project was created.</li>
+<li><b>Infrastructure as code:</b> Terraform defines the services, IAM, Firestore, KMS, budget, Pub/Sub and kill switch. State is kept in a private bucket.</li>
+<li><b>Keyless CI:</b> a Workload Identity pool trusts only this GitHub repository. The deployer account can push images and deploy, nothing else.</li>
+<li><b>Model image:</b> Ollama plus the pinned Qwen model are built into one container, so no model download happens at start-up. CPU-only, to stay within free-tier-friendly pricing.</li>
+<li><b>API image:</b> tests, dependency audit and a container smoke test run on every pull request. Deployment is a separate manual action.</li>
+<li><b>Benchmark (9 Dec 2026):</b> warm first token 47 ms; about 31 words-pieces (tokens) per second; cold start about 4 s total for the first reply; 4 concurrent replies in about 11.6 s or less; Stop cancels generation.</li>
+<li><b>Website:</b> GitHub Pages, built by its own manual workflow. It reads the API address and Google client ID from repository variables.</li>
+</ol>
+
+<h2>5. Cost protection</h2>
+<div class="fig">{{KILL}}</div>
+<p class="cap">Figure 4. The automatic kill switch. If spending reaches the monthly budget, cloud replies stop, and Muse keeps working on her device.</p>
+<div class="note">Why it costs ≈ $0: both Cloud Run services scale to zero, so nothing runs when nobody is using Muse. Firestore, Logging, Pub/Sub and Cloud Run stay within Google's monthly free tiers at demo traffic. Limits cap usage at 10 replies per person and 200 per day overall. Check the project's Billing → Reports page for the real figures.</div>
+
+<div class="pb"></div>
+<h2>6. Roadmap</h2>
+<div class="fig">{{ROAD}}</div>
+<p class="cap">Figure 5. Roadmap. Each step that changes billing, permissions or production needs explicit approval.</p>
+<table>
+<tr><th>Phase</th><th>Cloud work</th><th>Needs</th></tr>
+<tr><td><b>Next (0–3 months)</b></td><td>Fine-tune Qwen with LoRA on openly licensed data (MedlinePlus, FEMORA's reviewed answers and safety cases, licensed Q&amp;A sets) on one L4 GPU in Toronto. Swap the model only if it passes every safety probe. Add accounts (Firebase Auth) so data can sync across devices with encryption. Deploy the Epic sandbox connector to staging.</td><td>GPU quota (1 × L4), ≈ US$1–3 one-off training cost, budget raised for that month, IAM change for the training job</td></tr>
+<tr><td><b>3–6 months</b></td><td>iPhone app (Capacitor wrapper first, native SwiftUI later), Sign in with Apple, Apple HealthKit with her permission. A smaller on-device model (MLX / Core ML), so many replies need no cloud at all. Clinician review of the reviewed library.</td><td>Apple Developer Program ($99/year), clinical reviewers</td></tr>
+<tr><td><b>6–12 months</b></td><td>Apple Watch, Android and Wear OS (Health Connect), wearable vendors. A separate production project with uptime targets, alerting, backups and a GPU or larger CPU tier sized to real demand. Privacy impact assessment and regulatory review (e.g. PIPEDA, HIPAA where relevant) before handling real health records.</td><td>Production budget, legal and privacy review</td></tr>
+</table>
+
+<h3>Known limits today</h3>
+<ul>
+<li>The first reply after a quiet spell can take a few seconds while the server starts. Muse shows its reviewed answer instantly to hide this.</li>
+<li>A 2-billion-parameter model makes mistakes. That's why safety rules run first, reviewed answers are preferred, and the model's own answers are labelled.</li>
+<li>This is a staging environment for demonstration. It is not for real patient data.</li>
+</ul>
+</body></html>

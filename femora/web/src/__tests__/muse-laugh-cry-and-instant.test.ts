@@ -137,3 +137,18 @@ describe("open answers when nothing reviewed fits", () => {
     expect(seen.every((r) => r.mode !== "open")).toBe(true);
   });
 });
+
+describe("a general question in the middle of a symptom conversation", () => {
+  it("isn't recorded as a symptom", async () => {
+    let state = newState(); const history: { id: string; role: "user" | "assistant"; text: string; at: number }[] = [];
+    let last = "";
+    for (const t of ["I have hairfall", "I have dry skin", "Why is the sky blue?"]) {
+      const o = await respond({ text: t, messageId: t, history, state, name: "Bea" } as never);
+      state = o.state; last = o.turn.text; history.push({ id: t, role: "user", text: t, at: 0 }, { id: t + "a", role: "assistant", text: o.turn.text, at: 0 });
+    }
+    expect(last).not.toMatch(/low mood/i);
+  });
+  it("\"I feel blue\" is still low mood", async () => {
+    expect((await ask("I feel blue")).turn.type).toBe("emotional");
+  });
+});
