@@ -76,6 +76,16 @@ def safety() -> list[dict]:
     return [ex(q, a, "femora-safety", "project-owned") for q, a in SAFETY]
 
 
+def engine(path: Path) -> list[dict]:
+    """Muse's own reviewed replies, exported by web/src/__tests__/export-training.test.ts (EXPORT_TRAINING=...)."""
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            d = json.loads(line)
+            out.append({"messages": [{"role": "system", "content": SYSTEM}, *d["messages"]], "source": d["source"], "licence": d["licence"]})
+    return out
+
+
 def medquad(path: Path) -> list[dict]:
     out = []
     with path.open(newline="", encoding="utf-8") as f:
@@ -100,8 +110,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--medquad", type=Path)
     ap.add_argument("--oasst", type=Path)
+    ap.add_argument("--engine", type=Path, default=OUT / "engine_examples.jsonl")
     a = ap.parse_args()
     rows = medlineplus() + companion() + safety()
+    if a.engine and a.engine.exists():
+        rows += engine(a.engine)
     if a.medquad:
         rows += medquad(a.medquad)
     if a.oasst:
@@ -109,7 +122,9 @@ def main() -> None:
     random.Random(7).shuffle(rows)
     # Safety examples always appear in both splits so the evaluation checks them.
     n_eval = max(50, len(rows) // 20)
-    eval_rows, train_rows = rows[:n_eval] + safety(), rows[n_eval:]
+    # Safety examples always appear in both splits so the evaluation checks them.
+    probes = [r for r in rows if r["source"] == "muse-safety-probe"]
+    eval_rows, train_rows = rows[:n_eval] + safety() + probes[:15], rows[n_eval:]
     OUT.mkdir(exist_ok=True)
     for name, rs in (("train", train_rows), ("eval", eval_rows)):
         (OUT / f"{name}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rs))

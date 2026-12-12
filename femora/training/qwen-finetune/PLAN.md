@@ -1,6 +1,6 @@
 # Plan: fine-tune Qwen for FEMORA on Google Cloud
 
-Status: **prepared, not run.** Nothing here has touched Google Cloud. Each step marked 🔒 needs your explicit approval.
+Status: **ready to run, not run yet.** Dataset: 1,510 examples (1,415 train, 95 eval), including 61 safety cases. Run with `bash run_on_gcp.sh` in Cloud Shell. Nothing here has touched Google Cloud. Each step marked 🔒 needs your explicit approval.
 
 ## What fine-tuning will and won't do
 
@@ -13,7 +13,8 @@ Status: **prepared, not run.** Nothing here has touched Google Cloud. Each step 
 |---|---|---|---|
 | MedlinePlus health topic summaries (US National Library of Medicine) | 1,012 | Public domain | Built (`build_dataset.py`) |
 | FEMORA synthetic companion dialogues | 11 | Project-owned | Built (1 dropped: contains an "mg a day" figure) |
-| FEMORA safety refusals (doses, diagnosis, emergency, crisis) | 6, in both splits | Project-owned | Built; expand to ≥200 before training |
+| FEMORA safety refusals (doses, diagnosis, emergency, crisis) | 6, in both splits | Project-owned | Built |
+| Muse's own reviewed replies: 221 test conversations, 184 topic questions, 55 safety probes | 460 | Project-owned (cites NHS, MedlinePlus, WHO) | Built (`export-training.test.ts`) |
 | MedQuAD (NIH consumer-health Q&A) | ≈16,000 with answers | **To confirm.** 31,034 answers were removed upstream for MedlinePlus copyright, and the licence isn't stated clearly in the sources checked | Not downloaded |
 | OpenAssistant oasst2, English replies | ≈10,000 | Apache-2.0 | Not downloaded |
 
