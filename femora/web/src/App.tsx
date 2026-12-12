@@ -4,11 +4,11 @@ import { AppStateProvider } from "./lib/app-state";
 import { AppShell } from "./components/AppShell";
 import { HomePage } from "./site/pages/HomePage";
 import { Home } from "./pages/Home";
-import { Planned } from "./pages/Planned";
 
 // Route-level code splitting: heavy modules (charts, forms) load only when visited.
 const CopilotPage = lazy(() => import("./modules/conversation/CopilotPage").then((m) => ({ default: m.CopilotPage })));
 const FoodPage = lazy(() => import("./modules/nutrition/FoodPage").then((m) => ({ default: m.FoodPage })));
+const HealthcarePage = lazy(() => import("./modules/care/HealthcarePage").then((m) => ({ default: m.HealthcarePage })));
 const FreeCarePage = lazy(() => import("./modules/opportunities/FreeCarePage").then((m) => ({ default: m.FreeCarePage })));
 const RemindersPage = lazy(() => import("./modules/reminders/RemindersPage").then((m) => ({ default: m.RemindersPage })));
 const MedScanPage = lazy(() => import("./modules/medscan/MedScanPage").then((m) => ({ default: m.MedScanPage })));
@@ -80,7 +80,7 @@ export function AppRoutes() {
           <Route path="records" element={<RecordsPage />} />
           <Route path="connections" element={<ConnectionsPage />} />
           <Route path="settings" element={<Settings />} />
-          {["care"].map((p) => <Route key={p} path={p} element={<Planned path={`/app/${p}`} />} />)}
+          <Route path="care" element={<HealthcarePage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
