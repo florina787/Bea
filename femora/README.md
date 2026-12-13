@@ -430,7 +430,7 @@ npm run eval       # Muse conversation evaluation
 npm run build      # production build
 ```
 
-**Optional: your own private AI.** Run a [llama.cpp](https://github.com/ggml-org/llama.cpp) server on your computer, then open *Profile & privacy → Muse model*, press **Test connection**, and enable it.
+**Optional: your own private AI.** Run a [llama.cpp](https://github.com/ggml-org/llama.cpp) server or [Ollama](https://ollama.com) on your computer. Open *Profile & privacy → Muse model*, enter the address (and, for Ollama, the model name), press **Test connection**, and enable it. See [docs/local-ollama.md](docs/local-ollama.md).
 
 ```bash
 llama-server -m your-model.gguf --port 8080
