@@ -109,7 +109,7 @@ export function extract(raw: string): Extraction {
     yes: /^(yes|yeah|yep|yup|correct|right|i think so|probably|possibly|maybe|sometimes)\b/.test(t),
     no: /^(no|nope|nah|not really|never|i don'?t think so|definitely not)\b/.test(t),
     correction: /^(actually|sorry,? i meant|no,? i meant|correction|i meant|wait,|oops|let me correct)\b|\bi (said|meant) \w+,? not\b|\bnot \d+,? (i'?m|it'?s) \d+/.test(t),
-    brief: /\b(brief(ly)?|short answer|keep it short|quick(ly)? answer|tl;?dr|in short|in a sentence|one line)\b/.test(t),
+    brief: /\b(brief(ly)?|short answer|keep it short|quick(ly)? answer|tl;?dr|in short|in a sentence|one line|simply|simpler|in simple terms|plain (english|language)|explain like)\b/.test(t),
     detailed: /\b(in detail|tell me more|explain more|more detail|go deeper|elaborate|everything about|full explanation)\b/.test(t),
   };
 }

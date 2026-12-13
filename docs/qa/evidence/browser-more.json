@@ -1,0 +1,158 @@
+[
+ {
+  "area": "Muse history",
+  "test": "two conversations listed",
+  "result": "PASS",
+  "detail": "New conversation / Search conversations / Active / Archived / How can I sleep better / 2 messages · 12/9/2026 / Tell me about hot flushes / 2 messages · 12/9/2026 / Privacy & history"
+ },
+ {
+  "area": "Muse history",
+  "test": "search conversations filters",
+  "result": "PASS",
+  "detail": "New conversation / Search conversations / Active / Archived / Tell me about hot flushes / 2 messages · 12/9/2026 / Privacy & history"
+ },
+ {
+  "area": "Muse history",
+  "test": "export conversation downloads text",
+  "result": "PASS",
+  "detail": "femora-muse-how-can-i-sleep-better.json 2744B"
+ },
+ {
+  "area": "Muse history",
+  "test": "archive tab exists",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Muse history",
+  "test": "clear conversation",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Muse history",
+  "test": "history across tab close (keep-history off by default)",
+  "result": "INFO",
+  "detail": "New tab shows old conversation: false (session-only by design unless \"keep history\" is on)"
+ },
+ {
+  "area": "Memory",
+  "test": "Muse asks before remembering (consent prompt)",
+  "result": "FAIL",
+  "detail": "no consent prompt seen for this message"
+ },
+ {
+  "area": "Home",
+  "test": "proactive suggestions shown",
+  "result": "PASS",
+  "detail": "FEMORA Muse / Home / Talk to Muse / Food & nutrition / MedScan / My Health Records / Health planner / Discover / My Joy Map / Menopause journey / Body, movement & mind / Global sisterhood / Healthcare / COMING / Guardian safety / Connections / Help centre / Pr"
+ },
+ {
+  "area": "Notifications",
+  "test": "bell opens notification centre",
+  "result": "PASS",
+  "detail": "Notifications / Mark all read / Preferences / You're all caught up."
+ },
+ {
+  "area": "Notifications",
+  "test": "quiet hours setting persists",
+  "result": "PASS",
+  "detail": "21:30"
+ },
+ {
+  "area": "Muse model",
+  "test": "own llama.cpp URL unreachable is handled",
+  "result": "PASS",
+  "detail": "Not reachable: Failed to fetch"
+ },
+ {
+  "area": "Journey",
+  "test": "save a period",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Journey",
+  "test": "doctor-ready summary downloads",
+  "result": "PASS",
+  "detail": "menopause-journey-summary.txt 348B"
+ },
+ {
+  "area": "Journey",
+  "test": "period persists after reload",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "Journey",
+  "test": "invalid: future first day",
+  "result": "FAIL",
+  "detail": "disabled=false max=null"
+ },
+ {
+  "area": "Food",
+  "test": "scan opens photo picker / dish choice",
+  "result": "FAIL",
+  "detail": "ERROR locator.click: Timeout 30000ms exceeded."
+ },
+ {
+  "area": "Food",
+  "test": "search dishes",
+  "result": "FAIL",
+  "detail": ""
+ },
+ {
+  "area": "Food→Muse",
+  "test": "Muse answers nutrition question",
+  "result": "PASS",
+  "detail": "e, helps maintain muscle, which naturally declines with age. / Weight distribution often shifts towards the middle around menopause. Activity, sleep and overall eating pattern matter more than any single food. / 3 sources / About this answer / How much protein"
+ },
+ {
+  "area": "Reliability",
+  "test": "Muse answers while offline (local engine)",
+  "result": "PASS",
+  "detail": "apy (CBT) also have evidence. Which suits you is a decision to make with a clinician. / 4 sources / About this answer / What treatments are available? / Why do night sweats wake me up? / How can I sleep better?"
+ },
+ {
+  "area": "Demo",
+  "test": "start demo loads synthetic profile in separate namespace",
+  "result": "PASS",
+  "detail": "17 demo keys; url http://localhost:4173/app"
+ },
+ {
+  "area": "Gallery",
+  "test": "filter chips change list",
+  "result": "PASS",
+  "detail": "10 -> 1"
+ },
+ {
+  "area": "Pricing",
+  "test": "no live payments; trial described honestly",
+  "result": "PASS",
+  "detail": "Subscriptions aren't available yet. No payment details are collected, and nothing can be charged."
+ },
+ {
+  "area": "Trust/FAQ",
+  "test": "FAQ answers render",
+  "result": "PASS",
+  "detail": ""
+ },
+ {
+  "area": "About",
+  "test": "/about route",
+  "result": "FAIL",
+  "detail": "redirects to / (no About page)"
+ },
+ {
+  "area": "Links",
+  "test": "internal links resolve (no redirect to /)",
+  "result": "FAIL",
+  "detail": "/gallery -> /media/gif/muse-planner.gif"
+ },
+ {
+  "area": "Console",
+  "test": "page errors",
+  "result": "PASS",
+  "detail": ""
+ }
+]

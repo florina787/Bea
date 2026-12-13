@@ -30,14 +30,25 @@ class MuseRequest(Strict):
     grounding: list[Grounding] = Field(default_factory=list, max_length=4)
     draft: str = Field(max_length=4000)
     followUp: str | None = Field(default=None, max_length=400)
+    # "rewrite": improve a reviewed draft (numbers must come from the request). "open": the reviewed library has no
+    # answer, so the model answers in its own words; doses and links are refused, and the UI labels it "not reviewed".
+    mode: Literal["rewrite", "open"] = "rewrite"
 
 
 class InferenceStatus(BaseModel):
-    mode: Literal["on-device"] = "on-device"
+    mode: Literal["on-device", "cloud"] = "on-device"
     on_device_models: list[str] = ["Qwen3-4B", "Qwen3-1.7B", "Qwen3-0.6B"]
     hosted_inference_enabled: bool = False
     free_hosted_inference_available: bool = False
     monthly_inference_budget_usd: int = 0
     hosted_request_permitted: bool = False
     local_fallback_recommended: bool = True
-    reason: str = "FEMORA's $0 policy: Qwen3 runs in the person's browser (WebGPU). This service never calls a model provider."
+    sign_in_required: bool = False
+    cloud_model: str | None = None
+    cloud_runtime: str | None = None
+    reason: str = "Hosted inference is switched off: Muse runs on this device. This service calls no model."
+
+
+class BenchmarkRequest(Strict):
+    concurrency: Literal[1, 2, 4] = 1
+    prompt: Literal["short", "typical", "long", "cancel"] = "typical"

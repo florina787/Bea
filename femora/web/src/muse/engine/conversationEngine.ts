@@ -3,8 +3,10 @@
 // Safety runs first and overrides everything. Health numbers come from deterministic modules, never from a model.
 import type { ConversationState, EngineMessage, Intent, Turn } from "./types";
 import { assessSafety } from "./safetyEngine";
+import { correctTypos } from "./spelling";
+import { navReply, smallTalk } from "./smallTalk";
 import { extract } from "./entities";
-import { retrieve, findTerm } from "./retrieval";
+import { retrieve, findTerm, GENERIC } from "./retrieval";
 import { classify } from "./intentClassifier";
 import { applyUserTurn, contextWindow, resolveTopic } from "./contextManager";
 import { chooseFollowUp } from "./followUpEngine";
@@ -17,7 +19,7 @@ import type { MuseProvider } from "../providers/types";
 import { MUSE_SYSTEM_PROMPT } from "../prompts/museSystemPrompt";
 import { libraryReply } from "../../modules/conversation/scriptedProvider";
 import type { ReplyContext } from "../../modules/conversation/types";
-import { bloodClarify, bloodUnclear, CLARIFY_FALLBACK, generalHealthReply, LISTEN, listenReply, type GeneralReply } from "./generalHealth";
+import { bloodClarify, bloodUnclear, CLARIFY_FALLBACK, generalHealthReply, LISTEN, listenReply, MORE, specificWithMenopause, type GeneralReply } from "./generalHealth";
 import { norm } from "./text";
 import { interviewStep, appendInterviewQuestion } from "../menopause/interviewTurn";
 import { trackSymptoms } from "../menopause/interview";
@@ -37,6 +39,9 @@ export interface EngineInput {
   signal?: AbortSignal;
   /** The UI's "Brief answers" toggle. */
   brief?: boolean;
+  /** Called with the checked local answer just before a hosted model is asked to improve it, so the UI can show
+   * it at once instead of waiting for the model. Not called when no hosted model is used. */
+  onDraft?: (text: string) => void;
 }
 export interface EngineOutput { turn: Turn; state: ConversationState }
 
@@ -44,12 +49,18 @@ const groundingText = (es: (KnowledgeEntry | undefined)[]) => es.filter(Boolean)
 
 export async function respond(input: EngineInput): Promise<EngineOutput> {
   const sw = stopwatch();
+  // Her words are kept exactly as typed; the engine reads a copy with obvious typos fixed ("adn" -> "and").
   const userMsg: EngineMessage = { id: input.messageId, role: "user", text: input.text, at: Date.now() };
+  const typed = input.text;
+  input = { ...input, text: correctTypos(typed) };
   const x = extract(input.text);
   const place = input.state.facts.country?.value ?? x.facts.country?.value ?? input.place;
 
   // 1. Safety first: deterministic, independent of any model.
-  const safety = assessSafety(input.text, input.state, place);
+  // Both the typed and the corrected text are checked, so a typo can never hide an emergency.
+  const s1 = assessSafety(typed, input.state, place);
+  const s2 = input.text === typed ? s1 : assessSafety(input.text, input.state, place);
+  const safety = s1.override ? s1 : s2.override ? s2 : s1.level !== "none" ? s1 : s2;
   sw.lap("safetyMs");
 
   // 2. Retrieval and intent.
@@ -78,6 +89,10 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
       actions: safety.level === "crisis" || safety.level === "abuse" ? [{ kind: "open", label: "Open Guardian", payload: "/app/guardian" }] : undefined } };
   }
 
+  // A button or chip that names an app action ("Log a meal") opens that page.
+  const nav = navReply(input.text);
+  if (nav) { state.pending = undefined; return { state, turn: { ...base, text: nav.text, type: "companion", sources: [], suggestions: [], confidence: "high", timings: sw.done(), provider: "muse-local", actions: nav.actions } }; }
+
   const brief0 = !!input.brief || !!state.preferences.brief || x.brief;
   const firstPerson = /\b(i|i'm|i've|my|me)\b/.test(norm(input.text));
   const general = (g: GeneralReply): EngineOutput => {
@@ -88,7 +103,7 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
     }
     const q = checkQuality(g.text, { brief: brief0, detailed: x.detailed, grounding: g.text + " " + input.text, allowQuestion: true, userText: input.text,
       recentAssistant: input.history.filter((m) => m.role === "assistant").slice(-3).map((m) => m.text) });
-    state.libTopic = g.kind === "topic" || g.kind === "more" ? g.topic!.id : g.kind === "clarify" ? state.libTopic : undefined;
+    state.libTopic = g.kind === "topic" || g.kind === "more" ? g.topic?.id : g.kind === "clarify" ? state.libTopic : undefined;
     state.pending = undefined;
     return { state, turn: { ...base, text: q.text, type: g.kind === "topic" ? "factual" : g.kind === "more" ? "detailed" : g.kind === "clarify" ? "clarify" : "emotional",
       sources: g.sources, suggestions: g.suggestions, confidence: g.confidence, timings: sw.done(), provider: g.kind === "topic" || g.kind === "more" ? "muse-health-library" : "muse-local", quality: q.notes,
@@ -111,6 +126,19 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
   if (!e && LISTEN.test(norm(input.text))) return general(listenReply(input.text, state));
   // 3c. Blood without a location: ask where before answering.
   if (!e && bloodUnclear(input.text)) return general(bloodClarify());
+  // 3c2. A follow-up ("should I worry?", "tell me more") about the general topic we just discussed stays on it,
+  // even if a word in it ("worry") would otherwise match another topic.
+  if (input.state.libTopic && MORE.test(norm(input.text)) && !(hits[0]?.score >= 3)) {
+    const g = await generalHealthReply(input.text, input.state, state.facts, x.detailed, brief0);
+    if (g) { state.libTopic = input.state.libTopic; return general(g); }
+  }
+  // 3d. Small talk: "how are you", "are you a doctor", "what can you do", goodbyes, "ok", "lol".
+  const chat = !e ? smallTalk(input.text, input.state, input.name) : null;
+  if (chat) {
+    const q = checkQuality(chat.text, { brief: false, detailed: false, grounding: chat.text, allowQuestion: true, userText: input.text });
+    state.pending = undefined;
+    return { state, turn: { ...base, text: q.text, type: chat.kind, sources: [], suggestions: chat.suggestions, confidence: "high", timings: sw.done(), provider: "muse-local", quality: q.notes, actions: chat.actions } };
+  }
 
   // 4. Everyday conversation and her own records come from the reviewed companion library.
   if ((intent === "personal-data" || intent === "companion" || (intent === "emotional-support" && !e)) && input.appData) {
@@ -129,7 +157,21 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
     if (intent === "emotional-support") return general(listenReply(input.text, state, true));
     const g = await generalHealthReply(input.text, state, state.facts, x.detailed, brief0);
     sw.lap("retrievalMs");
+    // Nothing reviewed fits: with the private cloud model switched on, let it answer in its own words (labelled).
+    if (!g || g.kind === "clarify") {
+      const open = await openAnswer(input, userMsg, state);
+      if (open) {
+        state.pending = undefined; state.libTopic = undefined;
+        return { state, turn: { ...base, text: open, type: "factual", sources: [], suggestions: g?.suggestions ?? [], confidence: "medium", timings: sw.done(), provider: OPEN_PROVIDER, quality: ["open-answer"] } };
+      }
+    }
     return general(g ?? CLARIFY_FALLBACK);
+  }
+  // 4c. "Menopause and heart disease": the specific topic, with the menopause context, beats a definition.
+  if (e && GENERIC.has(e.id) && !hits.some((h) => !GENERIC.has(h.entry.id)) && ["education", "general-question", "menopause", "personal-health", "symptom-explanation", "follow-up"].includes(intent)) {
+    const aboutWhat = intent === "follow-up" && /^(what|how) about\b/.test(norm(input.text));   // "what about my heart?"
+    const g = intent === "follow-up" && !aboutWhat ? null : await specificWithMenopause(input.text, state, state.facts, x.detailed, brief0, groundingText([e]), aboutWhat);
+    if (g) return general(g);
   }
   state.libTopic = undefined;
 
@@ -162,7 +204,10 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
   const provider = input.provider && input.provider.available() ? input.provider : localProvider;
   let text = p.text; let providerId = provider.meta.id; let error: string | undefined;
   const grounding = groundingText([e, second]) + " " + (term?.meaning ?? "") + " " + Object.values(state.facts).map((f) => f!.value + " " + f!.raw).join(" ") + " " + input.text + " " + p.text;
+  const recentAssistant = input.history.filter((m) => m.role === "assistant").slice(-3).map((m) => m.text);
+  const qopts = { brief, detailed: x.detailed, grounding, allowQuestion: !!followUp || !!ivq?.question || p.type === "clarify" || p.type === "summary" || p.type === "greeting", userText: input.text, recentAssistant };
   if (provider !== localProvider) {
+    try { input.onDraft?.(checkQuality(p.text, qopts).text); } catch { /* the draft preview is optional */ }
     try {
       const { summary, recent } = contextWindow([...input.history, userMsg], state);
       text = await provider.generate({ system: MUSE_SYSTEM_PROMPT, summary, recent, draft: p.text, followUp: followUp?.question,
@@ -172,8 +217,6 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
   sw.lap("providerMs");
 
   // 7. Quality: one question at most, no echoes, within length budget, numbers grounded.
-  const recentAssistant = input.history.filter((m) => m.role === "assistant").slice(-3).map((m) => m.text);
-  const qopts = { brief, detailed: x.detailed, grounding, allowQuestion: !!followUp || !!ivq?.question || p.type === "clarify" || p.type === "summary" || p.type === "greeting", userText: input.text, recentAssistant };
   let q = checkQuality(text, qopts);
   if (q.ungroundedNumbers.length && provider !== localProvider) { q = checkQuality(p.text, qopts); providerId = `${localProvider.meta.id} (grounding fallback)`; }
   sw.lap("qualityMs");
@@ -181,4 +224,20 @@ export async function respond(input: EngineInput): Promise<EngineOutput> {
   return { state, turn: { ...base, text: q.text, type: p.type, sources: p.sources, suggestions: p.suggestions, followUp: followUp ? { slot: followUp.slot, question: followUp.question, why: followUp.why } : undefined,
     confidence: p.confidence, timings: sw.done(), provider: providerId, quality: error ? [...q.notes, `provider-error:${error}`] : q.notes,
     interview: state.interview ? { stage: state.interview.stage, question: ivq?.question?.id } : undefined } };
+}
+
+/** Label for answers the cloud model wrote itself, outside Muse's reviewed sources. The UI shows it on the answer. */
+export const OPEN_PROVIDER = "femora-backend-open";
+// Defence in depth: the server already refuses these; never show a dose or a link in an unreviewed answer.
+const OPEN_DOSE = /\b(\d+(?:[.,]\d+)?|one|two|three|four|five|six|half an?)\s*(?:-|to)?\s*(?:\d+\s*)?(mg|mcg|µg|ug|milligrams?|micrograms?|grams?|g|ml|millilit(?:er|re)s?|iu|units?|tablets?|pills?|capsules?|puffs?|drops?|doses?)\b|\b(once|twice|\d+|one|two|three|four) (times )?(a|per|every) (day|daily|week|hour)|\bevery \d+ hours\b|https?:\/\/|www\./i;
+
+async function openAnswer(input: EngineInput, userMsg: EngineMessage, state: ConversationState): Promise<string | null> {
+  const provider = input.provider;
+  if (!provider || provider.meta.kind !== "hosted" || !provider.available()) return null;
+  try {
+    const { summary, recent } = contextWindow([...input.history, userMsg], state);
+    const text = (await provider.generate({ system: MUSE_SYSTEM_PROMPT, summary, recent, grounding: [], draft: "", mode: "open" }, input.signal)).trim();
+    if (text.length < 20 || OPEN_DOSE.test(text)) return null;
+    return text;
+  } catch { return null; }
 }

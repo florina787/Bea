@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="referrer" content="no-referrer" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; base-uri 'self'; form-action 'none'" />
+<meta name="robots" content="noindex" />
+<title>Returning to FEMORA…</title>
+</head>
+<body>
+<p>Returning to FEMORA…</p>
+<noscript>JavaScript is needed to finish connecting. Nothing was stored. Close this page and try again.</noscript>
+<!-- Epic redirects here with ?code&state (Epic supports no form_post response mode). This page, served by the web
+     host, never by the FEMORA API: removes them from the address bar and history at once, hands them to the app in
+     this tab's sessionStorage, and leaves. The app then POSTs them in a request BODY to the API. No third-party
+     resources are loaded and no Referer is sent. -->
+<script src="epic-callback.js"></script>
+</body>
+</html>

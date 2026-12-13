@@ -1,0 +1,191 @@
+{
+ "checks": [
+  {
+   "name": "fresh deployment: switch absent = off",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "UI: connect disabled while switched off",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "switch: non-operator refused",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "switch: operator turns on",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "landed on records page without code/state in the URL",
+   "pass": true,
+   "detail": "http://127.0.0.1:4173/app/records"
+  },
+  {
+   "name": "callback values removed from sessionStorage after use",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "after restart of every instance the connection still works",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "Bob with Alice's session handle gets 401 EPIC_NOT_CONNECTED",
+   "pass": true,
+   "detail": "{\"status\":401,\"body\":{\"error\":{\"code\":\"EPIC_NOT_CONNECTED\",\"message\":\"No active Epic connection for this browser. Connect again.\",\"request_id\":\"d3082c8cf4f14ef1a6663fe006995a8e\"}}}"
+  },
+  {
+   "name": "Bob's UI shows no records",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "not on the allow-list: 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "no sign-in: 401",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "two connections stored (one per person)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "after Alice disconnects only Bob's connection remains",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "Alice's old handle is dead",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "switch off erases all connections",
+   "pass": true,
+   "detail": "{\"enabled\":false,\"connections_erased\":1}"
+  },
+  {
+   "name": "switch stays off after restart",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "nothing left in Firestore except switch and counters",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "the browser really received code+state at the web host's callback page",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "secret absent from API request log + Referers",
+   "pass": true,
+   "detail": "(value withheld)"
+  },
+  {
+   "name": "callback reached the API as a POST with no query",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "no GET /v1/epic/callback ever reached the API",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "no Referer anywhere contained a code or state",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "no browser request to the API carried a Referer",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "name": "instance access logs are not empty (the check above is not vacuous)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "each sign-in was completed on a different instance than it was started on",
+   "pass": true,
+   "detail": "[[\"8092\",\"8091\"],[\"8092\",\"8091\"]]"
+  },
+  {
+   "name": "requests crossed both instances",
+   "pass": true,
+   "detail": ""
+  }
+ ],
+ "summary": {
+  "api_requests_logged": 24,
+  "browser_requests": 150,
+  "web_host_callback_requests": 2,
+  "persisted_after_kill": 725
+ },
+ "run": "2026-12-08, Chromium (Playwright), Firestore emulator, 2 API instances behind a round-robin front end"
+}

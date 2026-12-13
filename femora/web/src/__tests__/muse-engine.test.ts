@@ -180,14 +180,18 @@ describe("providers", () => {
     expect(localProvider.meta.kind).toBe("local");
     expect(localProvider.available()).toBe(true);
   });
-  it("backend provider is unavailable without a URL, consent and server permission, and never sends keys or cookies", async () => {
-    expect(backendProvider(undefined, () => true, undefined, () => true).available()).toBe(false);
-    expect(backendProvider("https://api.example.org", () => false, undefined, () => true).available()).toBe(false);
-    expect(backendProvider("https://api.example.org", () => true).available()).toBe(false);   // permission defaults to "no"
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ text: "ok" }), { status: 200 }));
-    await backendProvider("https://api.example.org", () => true, fetcher as unknown as typeof fetch, () => true).generate({ system: "", summary: "", recent: [], grounding: [], draft: "d" });
+  it("backend provider is unavailable without a URL, consent, server permission and sign-in, and sends only the sign-in token", async () => {
+    const tok = () => "google-id-token";
+    expect(backendProvider(undefined, () => true, undefined, () => true, tok).available()).toBe(false);
+    expect(backendProvider("https://api.example.org", () => false, undefined, () => true, tok).available()).toBe(false);
+    expect(backendProvider("https://api.example.org", () => true, undefined, undefined, tok).available()).toBe(false);   // permission defaults to "no"
+    expect(backendProvider("https://api.example.org", () => true, undefined, () => true, () => null).available()).toBe(false);   // not signed in
+    const sse = "event: meta\ndata: {}\n\nevent: delta\ndata: {\"text\":\"ok\"}\n\nevent: done\ndata: {}\n\n";
+    const fetcher = vi.fn(async () => new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } }));
+    expect(await backendProvider("https://api.example.org", () => true, fetcher as unknown as typeof fetch, () => true, tok).generate({ system: "", summary: "", recent: [], grounding: [], draft: "d" })).toBe("ok");
     const init = (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1];
-    expect(JSON.stringify(init.headers)).not.toMatch(/authorization|api[-_]?key/i);
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer google-id-token");
+    expect(JSON.stringify(init.headers)).not.toMatch(/api[-_]?key|cookie/i);
     expect(init.credentials).toBe("omit");
   });
   it("falls back to the grounded local answer when a hosted reply invents numbers or fails", async () => {
@@ -203,5 +207,26 @@ describe("providers", () => {
     const m = messagesFor({ system: "S", summary: "sum", recent: [{ role: "user", text: "hi" }], grounding: [{ title: "T", text: "G", sources: ["S1"] }], draft: "D", followUp: "Q?" });
     expect(JSON.stringify(m)).toContain("G");
     expect(JSON.stringify(m)).toContain("Q?");
+  });
+});
+
+describe("feelings are not health topics", () => {
+  // Reported on the live site: "I am angry" was answered with MedlinePlus "Coping with Disasters", whose summary
+  // happens to contain "get angry easily".
+  it.each(["I am angry", "I'm angry", "im so angry", "I'm really upset", "This makes me furious", "angry", "So frustrated",
+    "I am sad", "I'm stressed out", "I've been anxious", "I'm fed up", "i am jealous", "i aqm restless", "I feel restless", "me so jealous"])("%s gets a listening reply, not a library topic", async (text) => {
+    const { turns: [t] } = await talk([text]);
+    expect(t.intent).toBe("emotional-support");
+    expect(t.provider).not.toBe("muse-health-library");
+    expect(t.sources.join(" ")).not.toMatch(/mplus:/);
+    expect(t.text).not.toMatch(/disaster/i);
+  });
+  it.each(["I'm low on iron", "I'm down to one period a year", "I'm lost about which HRT to choose", "My legs are restless at night", "I'm restless legs at night", "my hand is numb"])("%s is not read as a feeling", async (text) => {
+    const { turns: [t] } = await talk([text]);
+    expect(t.intent).not.toBe("emotional-support");
+  });
+  it("still answers a health question that mentions anger", async () => {
+    const { turns: [t] } = await talk(["Can menopause make you angry and irritable?"]);
+    expect(t.intent).not.toBe("emotional-support");
   });
 });

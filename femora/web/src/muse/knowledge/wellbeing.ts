@@ -68,7 +68,7 @@ export const WELLBEING: KnowledgeEntry[] = [
   },
   {
     id: "low-mood", title: "Low mood", category: "emotional",
-    patterns: ["low mood", "feeling low", "feel low", "depressed", "depression", "sad all the time", "feel sad", "feeling down", "hopeless", "no motivation", "crying", "tearful", "empty"],
+    patterns: ["low mood", "feeling low", "feel low", "depressed", "depression", "sad all the time", "feel sad", "feeling down", "hopeless", "no motivation", "crying", "cry a lot", "i cry", "keep crying", "tearful", "empty"],
     short: "Low mood is common and can be affected by stress, life events, sleep and hormonal changes, including perimenopause.",
     detail: [
       "If low mood lasts more than two weeks, or you've lost interest in things you usually enjoy, it's worth talking to a clinician. Depression is common and treatable.",
@@ -91,9 +91,10 @@ export const WELLBEING: KnowledgeEntry[] = [
       "The NIH recommends 600 IU (15 micrograms) of vitamin D a day up to age 70, and 800 IU from 71. Sunlight, oily fish and fortified foods are sources. Many people need a supplement in winter.",
       "Strength training and impact exercise (walking, stairs, dancing) help maintain bone.",
       "Hormone therapy also protects bone density while it's being taken.",
+      "Osteoporosis is diagnosed with a bone density (DEXA) scan. If it's confirmed, treatment usually means medicines that slow bone loss, such as bisphosphonates, or medicines that help build new bone, alongside calcium, vitamin D, exercise and preventing falls.",
     ],
     caveats: ["Supplements can interact with medicines and aren't right for everyone. A pharmacist or clinician can advise."],
-    sources: ["ods-calcium", "ods-vitd", "who-activity", "S3"], evidence: "established", reviewed: REVIEWED, safety: "general",
+    sources: ["ods-calcium", "ods-vitd", "who-activity", "S3", "nhs-osteoporosis"], evidence: "established", reviewed: REVIEWED, safety: "general",
     related: ["exercise", "nutrition", "menopause"],
     slots: { age: 0.4 },
     suggestions: ["What exercise is best for bones?", "How much calcium did I eat today?"],
@@ -101,7 +102,7 @@ export const WELLBEING: KnowledgeEntry[] = [
   },
   {
     id: "nutrition", title: "Nutrition in midlife", category: "nutrition",
-    patterns: ["nutrition", "diet", "what should i eat", "healthy eating", "eat for menopause", "menopause diet", "protein", "food for perimenopause", "weight gain", "belly fat", "diet and menopause", "menopause and diet", "soy"],
+    patterns: ["nutrition", "diet", "what should i eat", "healthy eating", "eat for menopause", "menopause diet", "protein", "food for perimenopause", "weight gain", "belly fat", "lose weight", "losing weight", "weight loss", "lose the weight", "put on weight", "diet and menopause", "menopause and diet", "soy"],
     short: "There's no special menopause diet, but a pattern rich in vegetables, fruit, whole grains, legumes, nuts and enough protein supports energy, heart and bone health, which matter more after menopause.",
     detail: [
       "Getting enough protein across the day, and doing strength exercise, helps maintain muscle, which naturally declines with age.",

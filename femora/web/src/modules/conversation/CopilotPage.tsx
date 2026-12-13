@@ -26,6 +26,7 @@ export function CopilotPage() {
   const app = useApp();
   const nav = useNavigate();
   const provider = useMemo(() => activeMuseProvider(), []);
+  useEffect(() => { void provider.warm?.(); }, [provider]);   // start the cloud model while she types (no message content sent)
   useBackendStatus({ autoCheck: true });   // one background status check, only if configured and opted in; never blocks chat
   const m = useMuse({
     profileId: app.profile.id, name: app.profile.name, place: app.location?.region, provider,
@@ -142,7 +143,8 @@ export function CopilotPage() {
               onFeedback={(r) => m.feedback(msg.id, r)} onAction={(p) => nav(p)} />
           ))}
           {m.streaming && m.streaming.convId === active?.id && (
-            <div className="flex justify-start"><div className="max-w-[88%] rounded-f bg-surface-2 px-4 py-3"><Markdown text={m.streaming.shown} /></div></div>
+            <div className="flex justify-start"><div className="max-w-[88%] rounded-f bg-surface-2 px-4 py-3"><Markdown text={m.streaming.shown} />
+              {m.streaming.refining && <p role="status" className="mt-2 inline-flex items-center gap-2 text-xs text-muted"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" /> Instant answer from Muse's reviewed library. The private cloud model is improving it…</p>}</div></div>
           )}
           {m.busy && !m.streaming && <div className="flex justify-start" role="status"><span className="inline-flex items-center gap-2 rounded-f bg-surface-2 px-4 py-3 text-muted"><span className="h-2 w-2 animate-pulse rounded-full bg-accent" /> Muse is thinking…</span></div>}
           {m.error && m.error.convId === active?.id && (
@@ -184,6 +186,7 @@ function MessageRow({ msg, isLast, busy, onCopy, onRegenerate, onFeedback, onAct
     <article className="flex justify-start" aria-label="Muse reply">
       <div className={`max-w-[92%] sm:max-w-[85%] rounded-f px-4 py-3 ${safety ? "border-2 border-danger bg-surface" : "bg-surface-2"}`}>
         {safety && <div className="mb-1"><Badge tone="danger">{meta?.safety === "crisis" || meta?.safety === "distress" ? "Safety check" : meta?.safety === "emergency" ? "Seek help now" : meta?.safety === "medication" ? "Medication question" : "Please get this checked"}</Badge></div>}
+        {meta?.provider === "femora-backend-open" && <div className="mb-1"><Badge tone="warn" title="Written by FEMORA's private cloud model because Muse's reviewed library had no answer. Check anything important with a reliable source or a clinician.">AI-written · not from Muse's reviewed sources</Badge></div>}
         <Markdown text={msg.text} />
         {meta?.stopped && <p className="mt-1 text-xs italic text-muted">Stopped.</p>}
         {meta?.actions?.length ? <div className="mt-2 flex flex-wrap gap-2">{meta.actions.map((a) => <Button key={a.label} size="sm" variant="ghost" className="border border-line" onClick={() => onAction(a.payload)}>{a.label}</Button>)}</div> : null}
@@ -202,7 +205,7 @@ function MessageRow({ msg, isLast, busy, onCopy, onRegenerate, onFeedback, onAct
               <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                 <dt>Type</dt><dd>{TYPE_LABEL[meta.type] ?? meta.type}</dd>
                 {meta.topic && <><dt>Topic</dt><dd>{entry(meta.topic)?.title ?? meta.topic}</dd></>}
-                <dt>Made by</dt><dd>{meta.provider === "safety-rules" ? "Safety rules (run before anything else)" : meta.provider === "muse-library" ? "Muse's reviewed conversation library" : meta.provider.startsWith("muse-local") ? `Local knowledge engine, no AI model${meta.provider.includes("fallback") ? " (fallback)" : ""}` : meta.provider}</dd>
+                <dt>Made by</dt><dd>{meta.provider === "safety-rules" ? "Safety rules (run before anything else)" : meta.provider === "muse-library" ? "Muse's reviewed conversation library" : meta.provider.startsWith("muse-local") ? `Local knowledge engine, no AI model${meta.provider.includes("fallback") ? " (fallback)" : ""}` : meta.provider === "femora-backend" ? "FEMORA private cloud model (Qwen3-VL 2B, Montréal), rephrasing Muse's reviewed answer" : meta.provider === "femora-backend-open" ? "FEMORA private cloud model (Qwen3-VL 2B, Montréal), answering in its own words: not reviewed, no doses or links allowed" : meta.provider}</dd>
                 <dt>Confidence</dt><dd>{meta.confidence}</dd>
                 <dt>Time</dt><dd>{meta.timings.totalMs} ms on this device</dd>
                 {meta.followUp && <><dt>Asked</dt><dd>One follow-up, because the answer would change the advice</dd></>}

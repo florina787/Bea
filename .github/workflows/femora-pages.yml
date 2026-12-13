@@ -39,6 +39,15 @@ jobs:
         run: npm test
       - name: Muse conversation evaluation (multi-turn scenarios)
         run: npm run eval
+      # Public access (Phase C): two PUBLIC identifiers from repository VARIABLES (Settings → Secrets and variables →
+      # Actions → Variables), never secrets: FEMORA_PUBLIC_BACKEND_URL (only the approved staging API) and
+      # FEMORA_GOOGLE_CLIENT_ID (an OAuth client ID; the client secret is never used by the site). Both unset = the
+      # disconnected site, exactly as before. Anything else fails here, before the build.
+      - name: Public site configuration (backend URL and Google client ID, or neither)
+        run: npm run public:config
+        env:
+          FEMORA_PUBLIC_BACKEND_URL: ${{ vars.FEMORA_PUBLIC_BACKEND_URL }}
+          FEMORA_GOOGLE_CLIENT_ID: ${{ vars.FEMORA_GOOGLE_CLIENT_ID }}
       - run: npm run build
         env:
           FEMORA_BASE: /${{ github.event.repository.name }}/
@@ -46,6 +55,11 @@ jobs:
           VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       - name: Check the public artifact holds no secrets
         run: npm run check:dist
+      - name: Check the build is connected (or disconnected) exactly as configured, with a matching CSP
+        run: npm run check:public
+        env:
+          FEMORA_PUBLIC_BACKEND_URL: ${{ vars.FEMORA_PUBLIC_BACKEND_URL }}
+          FEMORA_GOOGLE_CLIENT_ID: ${{ vars.FEMORA_GOOGLE_CLIENT_ID }}
       - name: Build the cloud architecture site (served at /cloud-architecture/)
         working-directory: femora/cloud-architecture
         run: |

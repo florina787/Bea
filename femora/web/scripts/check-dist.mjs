@@ -7,6 +7,7 @@ const PATTERNS = [
   [/AIza[0-9A-Za-z_-]{35}/, "Google API key"],
   [/ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}/, "GitHub token"],
   [/-----BEGIN (RSA |EC )?PRIVATE KEY-----/, "private key"],
+  [/GOCSPX-[A-Za-z0-9_-]{10,}/, "Google OAuth client secret"],
   [/\b(ANTHROPIC|OPENAI|GEMINI|GOOGLE)_API_KEY\s*[:=]\s*["'][^"']{8,}/, "API key assignment"],
 ];
 const files = []; (function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : files.push(p); } })(root);
